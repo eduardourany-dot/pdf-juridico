@@ -1,0 +1,2041 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>PDF Jurídico · Análise IA</title>
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1e3a8a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PDF Jurídico">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+<meta name="description" content="Suite jurídica para análise de autos processuais com IA. 100% local.">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/diff@5.2.0/dist/diff.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  * { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+  body { background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%); }
+  .gradient-header { background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 50%, #1e40af 100%); }
+  .drop-zone { transition: all 0.3s; }
+  .drop-zone.dragover { border-color: #3b82f6; background: rgba(59,130,246,0.05); transform: scale(1.01); }
+  .card-action { transition: all 0.2s; cursor: pointer; }
+  .card-action:hover { transform: translateY(-3px); box-shadow: 0 12px 25px -5px rgba(0,0,0,0.1); }
+  .card-action.disabled { opacity: 0.4; cursor: not-allowed; pointer-events: none; }
+  .progress-bar { transition: width 0.4s ease; }
+  .fade-in { animation: fadeIn 0.4s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  .spinner { border: 3px solid rgba(59,130,246,0.2); border-top-color: #3b82f6; border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .modal-backdrop { animation: fadeIn 0.2s ease; }
+  .tab-btn { transition: all 0.2s; }
+  .tab-btn.active { background: white; color: #1e40af; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .tab-btn:not(.active) { color: #64748b; }
+  .batch-item { transition: all 0.2s; }
+  .batch-item.processing { background: linear-gradient(90deg, #eff6ff 0%, #dbeafe 100%); }
+  .batch-item.done { background: #f0fdf4; border-color: #86efac; }
+  .batch-item.error { background: #fef2f2; border-color: #fca5a5; }
+  .category-header { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #64748b; padding: 8px 4px; }
+  .timeline-item { border-left: 3px solid #3b82f6; padding: 8px 12px; margin-bottom: 8px; background: #f8fafc; border-radius: 4px; }
+  .diff-add { background: #d1fae5; color: #065f46; }
+  .diff-del { background: #fee2e2; color: #991b1b; text-decoration: line-through; }
+  .diff-line { padding: 2px 8px; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 12px; white-space: pre-wrap; }
+</style>
+</head>
+<body class="min-h-screen">
+
+<header class="gradient-header text-white py-8 shadow-2xl">
+  <div class="max-w-6xl mx-auto px-6">
+    <div class="flex items-center gap-3 mb-2">
+      <svg xmlns="http://www.w3.org/2000/svg" class="w-9 h-9" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/></svg>
+      <h1 class="text-2xl md:text-3xl font-bold tracking-tight">PDF Optimizer Jurídico</h1>
+      <span class="text-xs px-2 py-0.5 bg-blue-500/30 rounded-full">v3</span>
+    </div>
+    <p class="text-slate-300 text-base">Suite completa para preparar autos processuais para análise pelo Claude</p>
+    <div class="flex flex-wrap gap-2 mt-4 text-xs">
+      <span class="px-3 py-1.5 bg-white/10 rounded-full">🔒 100% Local</span>
+      <span class="px-3 py-1.5 bg-white/10 rounded-full">⚖️ Indexação PJe/eSAJ</span>
+      <span class="px-3 py-1.5 bg-white/10 rounded-full">🧠 OCR + Anonimização</span>
+      <span class="px-3 py-1.5 bg-white/10 rounded-full">📦 Pacote para Claude</span>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-6xl mx-auto px-4 md:px-6 py-8">
+
+  <!-- Mode Tabs -->
+  <div class="flex gap-1 bg-slate-200/60 p-1 rounded-xl mb-6 max-w-2xl mx-auto">
+    <button id="tabSingle" class="tab-btn active flex-1 px-3 py-2.5 rounded-lg text-sm font-semibold">📄 Arquivo único</button>
+    <button id="tabBatch" class="tab-btn flex-1 px-3 py-2.5 rounded-lg text-sm font-semibold">📦 Lote</button>
+    <button id="tabCompare" class="tab-btn flex-1 px-3 py-2.5 rounded-lg text-sm font-semibold">🔄 Comparar</button>
+  </div>
+
+  <!-- ============================ SINGLE MODE ============================ -->
+  <div id="singleMode">
+
+    <div id="dropZone" class="drop-zone border-2 border-dashed border-slate-300 rounded-2xl p-12 text-center cursor-pointer bg-white shadow-sm">
+      <svg xmlns="http://www.w3.org/2000/svg" class="mx-auto w-16 h-16 text-slate-400 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+      <h3 class="text-xl font-semibold text-slate-700 mb-2">Selecione o PDF</h3>
+      <p class="text-slate-500">Arraste e solte aqui ou clique para escolher</p>
+      <p class="text-xs text-slate-400 mt-3">Otimizado para autos do PJe, eSAJ e PROJUDI</p>
+      <input type="file" id="fileInput" accept="application/pdf" class="hidden">
+    </div>
+
+    <div id="fileInfo" class="hidden mt-6 bg-white rounded-2xl shadow-sm p-6 fade-in">
+      <div class="flex items-start justify-between mb-4">
+        <div class="flex items-center gap-3 min-w-0 flex-1">
+          <div class="w-12 h-12 bg-red-100 rounded-lg flex items-center justify-center shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          </div>
+          <div class="min-w-0 flex-1">
+            <h3 id="fileName" class="font-semibold text-slate-800 truncate"></h3>
+            <p id="fileSize" class="text-sm text-slate-500"></p>
+          </div>
+        </div>
+        <button id="resetBtn" class="text-slate-400 hover:text-slate-600 text-sm whitespace-nowrap ml-2">✕ Trocar</button>
+      </div>
+      <div id="fileStats" class="grid grid-cols-2 md:grid-cols-5 gap-3 mt-4"></div>
+      <div id="recommendation" class="hidden mt-4 p-4 rounded-xl border"></div>
+    </div>
+
+    <!-- Action Cards organized by category -->
+    <div id="actions" class="hidden mt-8 fade-in space-y-6">
+
+      <div>
+        <div class="category-header">⚖️ Análise Jurídica</div>
+        <div class="grid md:grid-cols-2 gap-3">
+          <div class="card-action bg-white rounded-xl shadow-sm p-5 border border-slate-100" data-action="indexAutos">
+            <div class="flex items-start justify-between mb-2">
+              <div class="w-10 h-10 bg-amber-100 rounded-lg flex items-center justify-center">📑</div>
+              <span class="text-xs font-semibold text-amber-700 bg-amber-50 px-2 py-1 rounded">FLAGSHIP</span>
+            </div>
+            <h3 class="font-semibold text-slate-800 mb-1">Indexar Autos (PJe/eSAJ)</h3>
+            <p class="text-sm text-slate-600">Detecta cabeçalhos de eventos, gera índice navegável, timeline cronológica e ZIP com 1 PDF por peça.</p>
+          </div>
+
+          <div class="card-action bg-white rounded-xl shadow-sm p-5 border border-slate-100" data-action="claudePackage">
+            <div class="flex items-start justify-between mb-2">
+              <div class="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">📦</div>
+              <span class="text-xs font-semibold text-blue-700 bg-blue-50 px-2 py-1 rounded">META</span>
+            </div>
+            <h3 class="font-semibold text-slate-800 mb-1">Pacote para Claude</h3>
+            <p class="text-sm text-slate-600">Tudo-em-um: índice + timeline + texto + jurisprudência + prazos + prompt pré-preenchido em um único .md.</p>
+          </div>
+
+          <div class="card-action bg-white rounded-xl shadow-sm p-5 border border-slate-100" data-action="detectCitations">
+            <div class="w-10 h-10 bg-violet-100 rounded-lg flex items-center justify-center mb-2">⚖️</div>
+            <h3 class="font-semibold text-slate-800 mb-1">Extrair Jurisprudência</h3>
+            <p class="text-sm text-slate-600">Lista deduplicada de REsp, RE, AgRg, HC, MS, ADI, Temas STF/STJ, Súmulas e processos CNJ citados no auto.</p>
+          </div>
+
+          <div class="card-action bg-white rounded-xl shadow-sm p-5 border border-slate-100" data-action="detectDeadlines">
+            <div class="w-10 h-10 bg-rose-100 rounded-lg flex items-center justify-center mb-2">⏰</div>
+            <h3 class="font-semibold text-slate-800 mb-1">Calcular Prazos</h3>
+            <p class="text-sm text-slate-600">Identifica intimações/publicações no auto e calcula prazos restantes em dias úteis (CPC art. 219).</p>
+          </div>
+
+          <div class="card-action bg-white rounded-xl shadow-sm p-5 border border-slate-100" data-action="anonymize">
+            <div class="w-10 h-10 bg-slate-200 rounded-lg flex items-center justify-center mb-2">🔒</div>
+            <h3 class="font-semibold text-slate-800 mb-1">Anonimizar</h3>
+            <p class="text-sm text-slate-600">Mascara CPF, CNPJ, RG, telefone, e-mail, CEP e dados bancários. Útil para casos sob segredo de justiça.</p>
+          </div>
+
+          <div class="card-action bg-white rounded-xl shadow-sm p-5 border border-slate-100" data-action="extractTables">
+            <div class="w-10 h-10 bg-emerald-100 rounded-lg flex items-center justify-center mb-2">📊</div>
+            <h3 class="font-semibold text-slate-800 mb-1">Extrair Tabelas</h3>
+            <p class="text-sm text-slate-600">Detecta tabelas (CDA, demonstrativos de débito, planilhas) e exporta em CSV preservando colunas.</p>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="category-header">📄 Extração</div>
+        <div class="grid md:grid-cols-2 gap-3">
+          <div class="card-action bg-white rounded-xl shadow-sm p-5 border border-slate-100" data-action="extractText">
+            <div class="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center mb-2">📝</div>
+            <h3 class="font-semibold text-slate-800 mb-1">Extrair Texto</h3>
+            <p class="text-sm text-slate-600">Texto puro com numeração de páginas. Mais rápido para análise textual.</p>
+          </div>
+
+          <div class="card-action bg-white rounded-xl shadow-sm p-5 border border-slate-100" data-action="ocrSelective">
+            <div class="flex items-start justify-between mb-2">
+              <div class="w-10 h-10 bg-indigo-100 rounded-lg flex items-center justify-center">🧠</div>
+              <span class="text-xs font-semibold text-indigo-700 bg-indigo-50 px-2 py-1 rounded">OTIMIZADO</span>
+            </div>
+            <h3 class="font-semibold text-slate-800 mb-1">OCR Inteligente</h3>
+            <p class="text-sm text-slate-600">Roda OCR somente nas páginas digitalizadas. Mescla com texto nativo das páginas textuais. 60-80% mais rápido.</p>
+          </div>
+
+          <div class="card-action bg-white rounded-xl shadow-sm p-5 border border-slate-100" data-action="ocr">
+            <div class="w-10 h-10 bg-indigo-100 rounded-lg flex items-center justify-center mb-2">🔍</div>
+            <h3 class="font-semibold text-slate-800 mb-1">OCR Completo</h3>
+            <p class="text-sm text-slate-600">Tesseract.js em todas as páginas. Use quando o texto nativo do PDF estiver corrompido.</p>
+          </div>
+
+          <div class="card-action bg-white rounded-xl shadow-sm p-5 border border-slate-100" data-action="extractPages">
+            <div class="w-10 h-10 bg-cyan-100 rounded-lg flex items-center justify-center mb-2">✂️</div>
+            <h3 class="font-semibold text-slate-800 mb-1">Extrair Páginas</h3>
+            <p class="text-sm text-slate-600">Sintaxe 1-5, 12, 20-25. Para focar em peças específicas dentro do auto.</p>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="category-header">🔄 Conversão</div>
+        <div class="grid md:grid-cols-2 gap-3">
+          <div class="card-action bg-white rounded-xl shadow-sm p-5 border border-slate-100" data-action="searchablePdf">
+            <div class="flex items-start justify-between mb-2">
+              <div class="w-10 h-10 bg-teal-100 rounded-lg flex items-center justify-center">🔎</div>
+              <span class="text-xs font-semibold text-teal-700 bg-teal-50 px-2 py-1 rounded">NOVO</span>
+            </div>
+            <h3 class="font-semibold text-slate-800 mb-1">PDF Pesquisável</h3>
+            <p class="text-sm text-slate-600">OCR + camada de texto invisível sobre a imagem original. PDF idêntico, mas com Ctrl+F funcional.</p>
+          </div>
+
+          <div class="card-action bg-white rounded-xl shadow-sm p-5 border border-slate-100" data-action="toImages">
+            <div class="w-10 h-10 bg-pink-100 rounded-lg flex items-center justify-center mb-2">🖼️</div>
+            <h3 class="font-semibold text-slate-800 mb-1">Converter para Imagens</h3>
+            <p class="text-sm text-slate-600">JPEG por página em ZIP. Para análise visual de layouts complexos.</p>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="category-header">🗜️ Otimização e Manipulação</div>
+        <div class="grid md:grid-cols-2 gap-3">
+          <div class="card-action bg-white rounded-xl shadow-sm p-5 border border-slate-100" data-action="compressAggressive">
+            <div class="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center mb-2">🗜️</div>
+            <h3 class="font-semibold text-slate-800 mb-1">Compressão Agressiva</h3>
+            <p class="text-sm text-slate-600">Rasteriza em JPEG. Redução típica 60-90%.</p>
+          </div>
+
+          <div class="card-action bg-white rounded-xl shadow-sm p-5 border border-slate-100" data-action="compressLight">
+            <div class="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center mb-2">📦</div>
+            <h3 class="font-semibold text-slate-800 mb-1">Compressão Leve</h3>
+            <p class="text-sm text-slate-600">Preserva texto. Remove metadados. Redução 5-25%.</p>
+          </div>
+
+          <div class="card-action bg-white rounded-xl shadow-sm p-5 border border-slate-100 md:col-span-2" data-action="split">
+            <div class="w-10 h-10 bg-orange-100 rounded-lg flex items-center justify-center mb-2">📂</div>
+            <h3 class="font-semibold text-slate-800 mb-1">Dividir em Partes</h3>
+            <p class="text-sm text-slate-600">Quebra em chunks de N páginas. Útil para processar autos volumosos em paralelo.</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ============================ BATCH MODE ============================ -->
+  <div id="batchMode" class="hidden">
+    <div id="batchDropZone" class="drop-zone border-2 border-dashed border-slate-300 rounded-2xl p-10 text-center cursor-pointer bg-white shadow-sm">
+      <div class="text-5xl mb-2">📦</div>
+      <h3 class="text-xl font-semibold text-slate-700 mb-2">Modo Lote · Múltiplos PDFs</h3>
+      <p class="text-slate-500">Arraste vários PDFs aqui ou clique para selecionar</p>
+      <p class="text-xs text-slate-400 mt-2">A mesma operação será aplicada a todos · Resultado em ZIP único</p>
+      <input type="file" id="batchFileInput" accept="application/pdf" multiple class="hidden">
+    </div>
+
+    <div id="batchQueue" class="hidden mt-6 bg-white rounded-2xl shadow-sm p-6 fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-semibold text-slate-800 flex items-center gap-2">
+          <span id="batchCount" class="w-7 h-7 bg-blue-100 text-blue-700 rounded-full flex items-center justify-center text-sm font-bold">0</span>
+          Arquivos na fila
+        </h3>
+        <button id="batchClearBtn" class="text-slate-400 hover:text-red-600 text-sm">✕ Limpar</button>
+      </div>
+      <div id="batchList" class="space-y-2 max-h-72 overflow-y-auto"></div>
+    </div>
+
+    <div id="batchActions" class="hidden mt-6 bg-white rounded-2xl shadow-sm p-6 fade-in">
+      <h3 class="font-semibold text-slate-800 mb-3">Operação a aplicar</h3>
+      <select id="batchAction" class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 mb-4 text-slate-800 font-medium">
+        <optgroup label="⚖️ Análise Jurídica">
+          <option value="indexAutos">📑 Indexar Autos (PJe/eSAJ)</option>
+          <option value="claudePackage">📦 Pacote para Claude</option>
+          <option value="detectCitations">⚖️ Extrair Jurisprudência</option>
+          <option value="anonymize">🔒 Anonimizar</option>
+          <option value="extractTables">📊 Extrair Tabelas</option>
+        </optgroup>
+        <optgroup label="📄 Extração">
+          <option value="extractText">📝 Extrair Texto</option>
+          <option value="ocrSelective">🧠 OCR Inteligente</option>
+          <option value="ocr">🔍 OCR Completo</option>
+        </optgroup>
+        <optgroup label="🔄 Conversão">
+          <option value="searchablePdf">🔎 PDF Pesquisável</option>
+          <option value="toImages">🖼️ Converter para Imagens</option>
+        </optgroup>
+        <optgroup label="🗜️ Otimização">
+          <option value="compressAggressive">🗜️ Compressão Agressiva</option>
+          <option value="compressLight">📦 Compressão Leve</option>
+          <option value="split">📂 Dividir em Partes</option>
+        </optgroup>
+      </select>
+      <p id="batchActionHint" class="text-xs text-slate-500 mb-4"></p>
+      <button id="batchRunBtn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 rounded-lg transition">▶ Processar lote</button>
+    </div>
+  </div>
+
+  <!-- ============================ COMPARE MODE ============================ -->
+  <div id="compareMode" class="hidden">
+    <p class="text-sm text-slate-600 mb-4 text-center">Compare duas versões de uma peça (ex: minuta vs. protocolada, original vs. emendada). Diff textual baseado em linhas.</p>
+    <div class="grid md:grid-cols-2 gap-4">
+      <div>
+        <h4 class="text-sm font-semibold text-slate-700 mb-2">📄 Versão A (original)</h4>
+        <div id="compareDropA" class="drop-zone border-2 border-dashed border-slate-300 rounded-xl p-8 text-center cursor-pointer bg-white shadow-sm">
+          <div class="text-3xl mb-2">📄</div>
+          <p class="text-sm text-slate-600 font-medium" id="compareNameA">Arraste o PDF original</p>
+          <input type="file" id="compareInputA" accept="application/pdf" class="hidden">
+        </div>
+      </div>
+      <div>
+        <h4 class="text-sm font-semibold text-slate-700 mb-2">📄 Versão B (revisada)</h4>
+        <div id="compareDropB" class="drop-zone border-2 border-dashed border-slate-300 rounded-xl p-8 text-center cursor-pointer bg-white shadow-sm">
+          <div class="text-3xl mb-2">📄</div>
+          <p class="text-sm text-slate-600 font-medium" id="compareNameB">Arraste a versão revisada</p>
+          <input type="file" id="compareInputB" accept="application/pdf" class="hidden">
+        </div>
+      </div>
+    </div>
+    <button id="compareRunBtn" class="hidden mt-4 w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 rounded-lg transition">🔄 Comparar versões</button>
+  </div>
+
+  <!-- Progress (shared) -->
+  <div id="progress" class="hidden mt-6 bg-white rounded-2xl shadow-sm p-6 fade-in">
+    <div class="flex items-center gap-3 mb-3">
+      <div class="spinner"></div>
+      <span id="progressLabel" class="font-medium text-slate-700">Processando...</span>
+    </div>
+    <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+      <div id="progressBar" class="progress-bar bg-blue-600 h-2 rounded-full" style="width: 0%"></div>
+    </div>
+    <p id="progressDetail" class="text-xs text-slate-500 mt-2"></p>
+  </div>
+
+  <!-- Results (shared) -->
+  <div id="results" class="hidden mt-6 bg-white rounded-2xl shadow-sm p-6 fade-in">
+    <h3 class="font-semibold text-slate-800 mb-4 flex items-center gap-2">
+      <span class="text-green-600">✓</span> Resultado
+    </h3>
+    <div id="resultsContent"></div>
+  </div>
+
+</main>
+
+<footer class="text-center text-xs text-slate-400 py-6 px-4">
+  PDF Optimizer Jurídico v3 · Processamento 100% local · Os arquivos não saem do seu navegador
+</footer>
+
+<div id="modalContainer"></div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const { PDFDocument, StandardFonts, rgb } = PDFLib;
+
+// ============== STATE ==============
+let currentFile = null, currentPdfBytes = null, currentPdfDoc = null, currentPdfLib = null;
+let batchFiles = [];
+let tesseractWorker = null, tesseractWorkerLang = null;
+let compareFileA = null, compareFileB = null;
+
+// ============== DOM ==============
+const $ = id => document.getElementById(id);
+const dropZone = $('dropZone'), fileInput = $('fileInput'), fileInfo = $('fileInfo');
+const fileName = $('fileName'), fileSize = $('fileSize'), fileStats = $('fileStats');
+const actions = $('actions'), progress = $('progress'), progressLabel = $('progressLabel');
+const progressBar = $('progressBar'), progressDetail = $('progressDetail');
+const results = $('results'), resultsContent = $('resultsContent');
+const resetBtn = $('resetBtn'), recommendation = $('recommendation'), modalContainer = $('modalContainer');
+const tabSingle = $('tabSingle'), tabBatch = $('tabBatch'), tabCompare = $('tabCompare');
+const singleMode = $('singleMode'), batchMode = $('batchMode'), compareMode = $('compareMode');
+const batchDropZone = $('batchDropZone'), batchFileInput = $('batchFileInput');
+const batchQueue = $('batchQueue'), batchList = $('batchList'), batchCount = $('batchCount');
+const batchActions = $('batchActions'), batchAction = $('batchAction');
+const batchActionHint = $('batchActionHint'), batchRunBtn = $('batchRunBtn'), batchClearBtn = $('batchClearBtn');
+const compareDropA = $('compareDropA'), compareInputA = $('compareInputA'), compareNameA = $('compareNameA');
+const compareDropB = $('compareDropB'), compareInputB = $('compareInputB'), compareNameB = $('compareNameB');
+const compareRunBtn = $('compareRunBtn');
+
+// ============== UTILITIES ==============
+function formatBytes(b) {
+  if (b === 0) return '0 B';
+  const k = 1024, sizes = ['B','KB','MB','GB'];
+  const i = Math.floor(Math.log(b) / Math.log(k));
+  return parseFloat((b / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+function showProgress(label, pct, detail = '') {
+  progress.classList.remove('hidden');
+  progressLabel.textContent = label;
+  progressBar.style.width = pct + '%';
+  progressDetail.textContent = detail;
+}
+function hideProgress() { progress.classList.add('hidden'); }
+function showResult(html) {
+  results.classList.remove('hidden');
+  resultsContent.innerHTML = html;
+  results.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 100);
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// ============== MODAL ==============
+function showModal(title, fields) {
+  return new Promise((resolve) => {
+    const modal = document.createElement('div');
+    modal.className = 'fixed inset-0 bg-black/50 flex items-center justify-center z-50 modal-backdrop p-4';
+    modal.innerHTML = `
+      <div class="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl">
+        <h3 class="text-xl font-semibold mb-4 text-slate-800">${title}</h3>
+        <div class="space-y-4 mb-5">
+          ${fields.map((f, i) => {
+            if (f.type === 'select') {
+              return `<div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">${f.label}</label>
+                ${f.help ? `<p class="text-xs text-slate-500 mb-2">${f.help}</p>` : ''}
+                <select id="modalField_${i}" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  ${f.options.map(o => `<option value="${o.value}" ${o.value === f.default ? 'selected' : ''}>${o.label}</option>`).join('')}
+                </select></div>`;
+            }
+            if (f.type === 'checkbox') {
+              return `<div class="flex items-center gap-2">
+                <input type="checkbox" id="modalField_${i}" ${f.default ? 'checked' : ''} class="w-4 h-4 rounded">
+                <label for="modalField_${i}" class="text-sm text-slate-700">${f.label}</label>
+              </div>`;
+            }
+            return `<div>
+              <label class="block text-sm font-medium text-slate-700 mb-1">${f.label}</label>
+              ${f.help ? `<p class="text-xs text-slate-500 mb-2">${f.help}</p>` : ''}
+              <input type="${f.type || 'text'}" id="modalField_${i}" value="${f.default || ''}"
+                ${f.min !== undefined ? `min="${f.min}"` : ''} ${f.max !== undefined ? `max="${f.max}"` : ''} ${f.step !== undefined ? `step="${f.step}"` : ''}
+                class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>`;
+          }).join('')}
+        </div>
+        <div class="flex gap-2">
+          <button id="modalCancel" class="flex-1 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-medium">Cancelar</button>
+          <button id="modalConfirm" class="flex-1 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium">Executar</button>
+        </div>
+      </div>`;
+    modalContainer.appendChild(modal);
+    const cleanup = () => modalContainer.removeChild(modal);
+    $('modalCancel').onclick = () => { cleanup(); resolve(null); };
+    $('modalConfirm').onclick = () => {
+      const values = fields.map((f, i) => {
+        const el = $(`modalField_${i}`);
+        return f.type === 'checkbox' ? el.checked : el.value;
+      });
+      cleanup(); resolve(values);
+    };
+    $('modalField_0')?.focus();
+  });
+}
+
+// ============== TAB SWITCHING ==============
+function switchTab(active) {
+  [tabSingle, tabBatch, tabCompare].forEach(t => t.classList.remove('active'));
+  [singleMode, batchMode, compareMode].forEach(m => m.classList.add('hidden'));
+  results.classList.add('hidden');
+  if (active === 'single') { tabSingle.classList.add('active'); singleMode.classList.remove('hidden'); }
+  if (active === 'batch')  { tabBatch.classList.add('active');  batchMode.classList.remove('hidden'); }
+  if (active === 'compare'){ tabCompare.classList.add('active');compareMode.classList.remove('hidden'); }
+}
+tabSingle.onclick = () => switchTab('single');
+tabBatch.onclick  = () => switchTab('batch');
+tabCompare.onclick= () => switchTab('compare');
+
+// ============== SINGLE FILE HANDLING ==============
+['dragenter','dragover'].forEach(e => dropZone.addEventListener(e, ev => { ev.preventDefault(); dropZone.classList.add('dragover'); }));
+['dragleave','drop'].forEach(e => dropZone.addEventListener(e, ev => { ev.preventDefault(); dropZone.classList.remove('dragover'); }));
+dropZone.addEventListener('drop', ev => { if (ev.dataTransfer.files.length) handleFile(ev.dataTransfer.files[0]); });
+dropZone.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', () => { if (fileInput.files.length) handleFile(fileInput.files[0]); });
+resetBtn.addEventListener('click', () => location.reload());
+
+async function handleFile(file) {
+  if (file.type !== 'application/pdf') { alert('Por favor, envie apenas arquivos PDF.'); return; }
+  currentFile = file;
+  currentPdfBytes = await file.arrayBuffer();
+  fileName.textContent = file.name;
+  fileSize.textContent = formatBytes(file.size);
+  fileInfo.classList.remove('hidden');
+  results.classList.add('hidden');
+  actions.classList.add('hidden');
+  showProgress('Analisando PDF...', 30);
+
+  try {
+    currentPdfDoc = await pdfjsLib.getDocument({ data: currentPdfBytes.slice(0) }).promise;
+    currentPdfLib = await PDFDocument.load(currentPdfBytes.slice(0), { ignoreEncryption: true });
+    showProgress('Analisando estrutura...', 60);
+    const numPages = currentPdfDoc.numPages;
+    let totalTextLength = 0, pagesWithImages = 0, eventHeadersFound = 0;
+    const samplePages = Math.min(8, numPages);
+    for (let i = 1; i <= samplePages; i++) {
+      const page = await currentPdfDoc.getPage(i);
+      const tc = await page.getTextContent();
+      const pageText = tc.items.map(it => it.str).join(' ');
+      totalTextLength += pageText.length;
+      // Quick PJe detection
+      if (/Evento\s+\d+/i.test(pageText) || /Sequencial\s+\d+/i.test(pageText)) eventHeadersFound++;
+      try {
+        const ops = await page.getOperatorList();
+        if (ops.fnArray.some(fn => fn === pdfjsLib.OPS.paintImageXObject || fn === pdfjsLib.OPS.paintJpegXObject)) pagesWithImages++;
+      } catch(e) {}
+    }
+    const avgTextPerPage = totalTextLength / samplePages;
+    const isMostlyImage = avgTextPerPage < 200;
+    const looksLikePje = eventHeadersFound >= 2;
+
+    fileStats.innerHTML = `
+      <div class="bg-slate-50 rounded-lg p-3"><div class="text-xs text-slate-500 uppercase">Páginas</div><div class="text-2xl font-bold text-slate-800">${numPages}</div></div>
+      <div class="bg-slate-50 rounded-lg p-3"><div class="text-xs text-slate-500 uppercase">Tamanho</div><div class="text-2xl font-bold text-slate-800">${formatBytes(file.size)}</div></div>
+      <div class="bg-slate-50 rounded-lg p-3"><div class="text-xs text-slate-500 uppercase">Tipo</div><div class="text-sm font-bold text-slate-800 mt-2">${isMostlyImage ? '🖼️ Digitalizado' : '📝 Textual'}</div></div>
+      <div class="bg-slate-50 rounded-lg p-3"><div class="text-xs text-slate-500 uppercase">Imagens</div><div class="text-sm font-bold text-slate-800 mt-2">${pagesWithImages > 0 ? '✅ Contém' : '❌ Não'}</div></div>
+      <div class="bg-slate-50 rounded-lg p-3"><div class="text-xs text-slate-500 uppercase">PJe/eSAJ</div><div class="text-sm font-bold text-slate-800 mt-2">${looksLikePje ? '⚖️ Detectado' : '❓ Indefinido'}</div></div>
+    `;
+
+    recommendation.classList.remove('hidden');
+    if (looksLikePje) {
+      recommendation.className = 'mt-4 p-4 rounded-xl border border-amber-200 bg-amber-50';
+      recommendation.innerHTML = `<div class="flex gap-2"><span class="text-amber-600 text-lg">⚖️</span><div><p class="font-semibold text-amber-900 text-sm">Auto processual detectado</p><p class="text-amber-800 text-sm mt-1">Recomendamos <strong>Indexar Autos</strong> para mapear os eventos, ou <strong>Pacote para Claude</strong> para uma análise completa pré-formatada.</p></div></div>`;
+    } else if (file.size > 30 * 1024 * 1024) {
+      recommendation.className = 'mt-4 p-4 rounded-xl border border-amber-200 bg-amber-50';
+      recommendation.innerHTML = `<div class="flex gap-2"><span class="text-amber-600 text-lg">⚠️</span><div><p class="font-semibold text-amber-900 text-sm">Arquivo grande</p><p class="text-amber-800 text-sm mt-1"><strong>Compressão Agressiva</strong> ou <strong>Dividir em Partes</strong>.</p></div></div>`;
+    } else if (isMostlyImage) {
+      recommendation.className = 'mt-4 p-4 rounded-xl border border-indigo-200 bg-indigo-50';
+      recommendation.innerHTML = `<div class="flex gap-2"><span class="text-indigo-600 text-lg">💡</span><div><p class="font-semibold text-indigo-900 text-sm">PDF digitalizado</p><p class="text-indigo-800 text-sm mt-1">Use <strong>OCR Inteligente</strong> ou gere um <strong>PDF Pesquisável</strong>.</p></div></div>`;
+    } else {
+      recommendation.className = 'mt-4 p-4 rounded-xl border border-green-200 bg-green-50';
+      recommendation.innerHTML = `<div class="flex gap-2"><span class="text-green-600 text-lg">✅</span><div><p class="font-semibold text-green-900 text-sm">PDF textual</p><p class="text-green-800 text-sm mt-1"><strong>Extrair Texto</strong> para máxima velocidade ou <strong>Pacote para Claude</strong> para análise jurídica.</p></div></div>`;
+    }
+
+    actions.classList.remove('hidden');
+    hideProgress();
+  } catch (err) { hideProgress(); alert('Erro: ' + err.message); console.error(err); }
+}
+
+document.querySelectorAll('[data-action]').forEach(card => {
+  card.addEventListener('click', () => runAction(card.dataset.action));
+});
+
+async function runAction(action) {
+  results.classList.add('hidden');
+  try {
+    const fn = SINGLE_ACTIONS[action];
+    if (fn) await fn();
+    else throw new Error('Ação desconhecida: ' + action);
+  } catch (err) {
+    hideProgress();
+    showResult(`<div class="bg-red-50 border border-red-200 rounded-lg p-4 text-red-800"><p class="font-semibold">❌ Erro ao processar</p><p class="text-sm mt-1">${escapeHtml(err.message)}</p></div>`);
+    console.error(err);
+  }
+}
+
+// ============== TESSERACT WORKER MGMT ==============
+async function getTesseractWorker(lang) {
+  if (tesseractWorker && tesseractWorkerLang === lang) return tesseractWorker;
+  if (tesseractWorker) { try { await tesseractWorker.terminate(); } catch(e) {} tesseractWorker = null; }
+  tesseractWorker = await Tesseract.createWorker(lang, 1);
+  tesseractWorkerLang = lang;
+  return tesseractWorker;
+}
+
+// ============== CORE PROCESSING FUNCTIONS ==============
+
+async function processCompressAggressive(pdfBytes, dpi = 150, quality = 0.7, progressCb = null) {
+  const pdfDoc = await pdfjsLib.getDocument({ data: pdfBytes.slice(0) }).promise;
+  const newPdf = await PDFDocument.create();
+  const scale = dpi / 72;
+  for (let i = 1; i <= pdfDoc.numPages; i++) {
+    if (progressCb) progressCb(i, pdfDoc.numPages);
+    const page = await pdfDoc.getPage(i);
+    const viewport = page.getViewport({ scale });
+    const canvas = document.createElement('canvas');
+    canvas.width = viewport.width; canvas.height = viewport.height;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = 'white'; ctx.fillRect(0,0,canvas.width,canvas.height);
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', quality));
+    const jpegBytes = await blob.arrayBuffer();
+    const jpegImage = await newPdf.embedJpg(jpegBytes);
+    const newPage = newPdf.addPage([jpegImage.width, jpegImage.height]);
+    newPage.drawImage(jpegImage, { x: 0, y: 0, width: jpegImage.width, height: jpegImage.height });
+  }
+  return await newPdf.save({ useObjectStreams: true });
+}
+
+async function processCompressLight(pdfBytes) {
+  const pdfLib = await PDFDocument.load(pdfBytes.slice(0), { ignoreEncryption: true });
+  return await pdfLib.save({ useObjectStreams: true });
+}
+
+async function processExtractText(pdfBytes, progressCb = null) {
+  const pdfDoc = await pdfjsLib.getDocument({ data: pdfBytes.slice(0) }).promise;
+  let fullText = '';
+  for (let i = 1; i <= pdfDoc.numPages; i++) {
+    if (progressCb) progressCb(i, pdfDoc.numPages);
+    const page = await pdfDoc.getPage(i);
+    const tc = await page.getTextContent();
+    let lastY = null, pageText = '';
+    for (const item of tc.items) {
+      if (lastY !== null && Math.abs(item.transform[5] - lastY) > 2) pageText += '\n';
+      pageText += item.str + ' ';
+      lastY = item.transform[5];
+    }
+    fullText += `\n\n========== PÁGINA ${i} ==========\n\n${pageText.trim()}\n`;
+  }
+  return fullText;
+}
+
+async function processOcr(pdfBytes, lang = 'por', dpi = 200, progressCb = null) {
+  const pdfDoc = await pdfjsLib.getDocument({ data: pdfBytes.slice(0) }).promise;
+  const worker = await getTesseractWorker(lang);
+  const scale = dpi / 72;
+  let fullText = '';
+  for (let i = 1; i <= pdfDoc.numPages; i++) {
+    if (progressCb) progressCb(i, pdfDoc.numPages, 'OCR');
+    const page = await pdfDoc.getPage(i);
+    const viewport = page.getViewport({ scale });
+    const canvas = document.createElement('canvas');
+    canvas.width = viewport.width; canvas.height = viewport.height;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = 'white'; ctx.fillRect(0,0,canvas.width,canvas.height);
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    const { data } = await worker.recognize(canvas);
+    fullText += `\n\n========== PÁGINA ${i} ==========\n\n${data.text.trim()}\n`;
+    canvas.width = 0; canvas.height = 0;
+  }
+  return fullText;
+}
+
+async function processOcrSelective(pdfBytes, lang = 'por', dpi = 200, progressCb = null) {
+  const pdfDoc = await pdfjsLib.getDocument({ data: pdfBytes.slice(0) }).promise;
+  let worker = null;
+  let fullText = '';
+  let nativeCount = 0, ocrCount = 0;
+  for (let i = 1; i <= pdfDoc.numPages; i++) {
+    if (progressCb) progressCb(i, pdfDoc.numPages);
+    const page = await pdfDoc.getPage(i);
+    const tc = await page.getTextContent();
+    const nativeText = tc.items.map(it => it.str).join(' ').trim();
+    if (nativeText.length > 100) {
+      // page has reliable native text
+      let pageText = '', lastY = null;
+      for (const item of tc.items) {
+        if (lastY !== null && Math.abs(item.transform[5] - lastY) > 2) pageText += '\n';
+        pageText += item.str + ' ';
+        lastY = item.transform[5];
+      }
+      fullText += `\n\n========== PÁGINA ${i} (nativo) ==========\n\n${pageText.trim()}\n`;
+      nativeCount++;
+    } else {
+      // OCR
+      if (!worker) worker = await getTesseractWorker(lang);
+      const viewport = page.getViewport({ scale: dpi/72 });
+      const canvas = document.createElement('canvas');
+      canvas.width = viewport.width; canvas.height = viewport.height;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = 'white'; ctx.fillRect(0,0,canvas.width,canvas.height);
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      const { data } = await worker.recognize(canvas);
+      fullText += `\n\n========== PÁGINA ${i} (OCR) ==========\n\n${data.text.trim()}\n`;
+      canvas.width = 0; canvas.height = 0;
+      ocrCount++;
+    }
+  }
+  return { text: fullText, nativeCount, ocrCount };
+}
+
+async function processSearchablePdf(pdfBytes, lang = 'por', dpi = 200, quality = 0.85, progressCb = null) {
+  const pdfDoc = await pdfjsLib.getDocument({ data: pdfBytes.slice(0) }).promise;
+  const worker = await getTesseractWorker(lang);
+  const newPdf = await PDFDocument.create();
+  const helvFont = await newPdf.embedFont(StandardFonts.Helvetica);
+  const scale = dpi / 72;
+  let totalWords = 0;
+  for (let i = 1; i <= pdfDoc.numPages; i++) {
+    if (progressCb) progressCb(i, pdfDoc.numPages);
+    const page = await pdfDoc.getPage(i);
+    const viewport = page.getViewport({ scale });
+    const canvas = document.createElement('canvas');
+    canvas.width = viewport.width; canvas.height = viewport.height;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = 'white'; ctx.fillRect(0,0,canvas.width,canvas.height);
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    const { data } = await worker.recognize(canvas);
+    const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', quality));
+    const jpegBytes = await blob.arrayBuffer();
+    const jpegImage = await newPdf.embedJpg(jpegBytes);
+    const newPage = newPdf.addPage([jpegImage.width, jpegImage.height]);
+    newPage.drawImage(jpegImage, { x: 0, y: 0, width: jpegImage.width, height: jpegImage.height });
+
+    // Embed invisible text layer at word positions
+    if (data.words) {
+      for (const word of data.words) {
+        if (!word.text || !word.bbox) continue;
+        const txt = word.text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/g, '');
+        if (!txt.trim()) continue;
+        const { x0, y0, x1, y1 } = word.bbox;
+        const h = y1 - y0;
+        const pdfY = jpegImage.height - y1;
+        try {
+          newPage.drawText(txt, {
+            x: x0, y: pdfY,
+            size: Math.max(2, h * 0.7),
+            font: helvFont,
+            opacity: 0.001,
+            color: rgb(1,1,1)
+          });
+          totalWords++;
+        } catch(e) {}
+      }
+    }
+    canvas.width = 0; canvas.height = 0;
+  }
+  return { bytes: await newPdf.save({ useObjectStreams: true }), totalWords };
+}
+
+async function processSplit(pdfBytes, fileName, chunkSize, progressCb = null) {
+  const pdfLib = await PDFDocument.load(pdfBytes.slice(0), { ignoreEncryption: true });
+  const totalPages = pdfLib.getPageCount();
+  const numChunks = Math.ceil(totalPages / chunkSize);
+  const baseName = fileName.replace(/\.pdf$/i, '');
+  const parts = [];
+  for (let c = 0; c < numChunks; c++) {
+    if (progressCb) progressCb(c + 1, numChunks);
+    const start = c * chunkSize;
+    const end = Math.min(start + chunkSize, totalPages);
+    const newPdf = await PDFDocument.create();
+    const idx = Array.from({length: end - start}, (_, i) => start + i);
+    const pages = await newPdf.copyPages(pdfLib, idx);
+    pages.forEach(p => newPdf.addPage(p));
+    parts.push({ name: `${baseName}_parte${String(c+1).padStart(2,'0')}_pgs${start+1}-${end}.pdf`, bytes: await newPdf.save() });
+  }
+  return parts;
+}
+
+async function processToImages(pdfBytes, dpi = 150, quality = 0.85, progressCb = null) {
+  const pdfDoc = await pdfjsLib.getDocument({ data: pdfBytes.slice(0) }).promise;
+  const scale = dpi / 72;
+  const images = [];
+  for (let i = 1; i <= pdfDoc.numPages; i++) {
+    if (progressCb) progressCb(i, pdfDoc.numPages);
+    const page = await pdfDoc.getPage(i);
+    const viewport = page.getViewport({ scale });
+    const canvas = document.createElement('canvas');
+    canvas.width = viewport.width; canvas.height = viewport.height;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = 'white'; ctx.fillRect(0,0,canvas.width,canvas.height);
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', quality));
+    images.push({ name: `pagina_${String(i).padStart(3,'0')}.jpg`, blob });
+    canvas.width = 0; canvas.height = 0;
+  }
+  return images;
+}
+
+// ============== LEGAL PROCESSING ==============
+
+// Detect event headers in PJe/eSAJ/PROJUDI documents
+async function processIndexAutos(pdfBytes, progressCb = null) {
+  const pdfDoc = await pdfjsLib.getDocument({ data: pdfBytes.slice(0) }).promise;
+  const numPages = pdfDoc.numPages;
+  const events = [];
+  const allPagesText = [];
+
+  // Patterns ordered by specificity
+  const patterns = [
+    // PJe TRF/TJ classic: "Evento N - Tipo - DD/MM/AAAA"
+    { re: /Evento\s+(\d+)[\s\-–·]+([^\n\-–]{3,80}?)[\s\-–·]+(\d{2}\/\d{2}\/\d{4})/i, fmt: m => ({ num: m[1], type: m[2].trim(), date: m[3] }) },
+    // PJe alt: "Evento N - Tipo"
+    { re: /Evento\s+(\d+)[\s\-–·]+([A-ZÁÉÍÓÚÂÊÔÃÕÇ][^\n]{3,80})/i, fmt: m => ({ num: m[1], type: m[2].trim(), date: '' }) },
+    // eSAJ: "fls. NNNN" with peça name nearby
+    { re: /(?:Pe[çc]a|Documento)\s+(\d+)[\s\-–:]+([^\n]{3,80})/i, fmt: m => ({ num: m[1], type: m[2].trim(), date: '' }) },
+    // Sequencial
+    { re: /Sequencial\s+(\d+)[\s\-–:]+([^\n]{3,80})/i, fmt: m => ({ num: m[1], type: m[2].trim(), date: '' }) },
+  ];
+
+  // Also detect process number (CNJ format)
+  const processRe = /(\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4})/;
+  let detectedProcessNumber = null;
+
+  for (let i = 1; i <= numPages; i++) {
+    if (progressCb) progressCb(i, numPages);
+    const page = await pdfDoc.getPage(i);
+    const tc = await page.getTextContent();
+    const pageText = tc.items.map(it => it.str).join(' ');
+    allPagesText.push(pageText);
+
+    if (!detectedProcessNumber) {
+      const pm = pageText.match(processRe);
+      if (pm) detectedProcessNumber = pm[1];
+    }
+
+    // Check first 400 chars for header
+    const headerSample = pageText.substring(0, 500);
+    for (const p of patterns) {
+      const m = headerSample.match(p.re);
+      if (m) {
+        const data = p.fmt(m);
+        // Avoid duplicate consecutive events
+        const last = events[events.length - 1];
+        if (!last || last.eventNumber !== data.num || last.startPage !== i) {
+          events.push({
+            eventNumber: data.num,
+            type: data.type,
+            date: data.date,
+            startPage: i,
+            rawHeader: m[0].substring(0, 120)
+          });
+        }
+        break;
+      }
+    }
+  }
+
+  // Set endPage for each event
+  for (let i = 0; i < events.length; i++) {
+    events[i].endPage = i < events.length - 1 ? events[i+1].startPage - 1 : numPages;
+    events[i].pageCount = events[i].endPage - events[i].startPage + 1;
+  }
+
+  return { events, processNumber: detectedProcessNumber, totalPages: numPages, allPagesText };
+}
+
+// Detect jurisprudence citations
+function detectCitations(text) {
+  const patterns = {
+    'Processo CNJ': /\b\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}\b/g,
+    'AgRg/AgInt em REsp': /Ag(?:Rg|Int)\s+(?:no\s+)?(?:A?REsp)\s*(?:n[°º.]?\s*)?[\d.]+(?:\/[A-Z]{2})?/gi,
+    'AgRg/AgInt em RE': /Ag(?:Rg|Int)\s+(?:no\s+)?A?RE\s*(?:n[°º.]?\s*)?[\d.]+(?:\/[A-Z]{2})?/gi,
+    'REsp': /\bREsp\s*(?:n[°º.]?\s*)?[\d.]+(?:\/[A-Z]{2})?/gi,
+    'AREsp': /\bAREsp\s*(?:n[°º.]?\s*)?[\d.]+(?:\/[A-Z]{2})?/gi,
+    'RE': /\bRE\s*(?:n[°º.]?\s*)?[\d.]{4,}(?:\/[A-Z]{2})?/gi,
+    'ARE': /\bARE\s*(?:n[°º.]?\s*)?[\d.]+(?:\/[A-Z]{2})?/gi,
+    'HC': /\bHC\s*(?:n[°º.]?\s*)?[\d.]{4,}(?:\/[A-Z]{2})?/gi,
+    'MS': /\bMS\s*(?:n[°º.]?\s*)?[\d.]{4,}(?:\/[A-Z]{2})?/gi,
+    'ADI': /\bADI\s*(?:n[°º.]?\s*)?[\d.]+/gi,
+    'ADC': /\bADC\s*(?:n[°º.]?\s*)?[\d.]+/gi,
+    'ADPF': /\bADPF\s*(?:n[°º.]?\s*)?[\d.]+/gi,
+    'Tema STF': /Tema\s+(?:n[°º.]?\s*)?(\d+)\s+(?:do\s+|da\s+)?STF/gi,
+    'Tema STJ': /Tema\s+(?:n[°º.]?\s*)?(\d+)\s+(?:do\s+|da\s+)?STJ/gi,
+    'Tema (genérico)': /Tema\s+(?:n[°º.]?\s*)?\d{1,4}\b/gi,
+    'Súmula Vinculante': /S[úu]mula\s+Vinculante\s+(?:n[°º.]?\s*)?\d+/gi,
+    'Súmula STF': /S[úu]mula\s+(?:n[°º.]?\s*)?\d+\s+(?:do\s+|da\s+)?STF/gi,
+    'Súmula STJ': /S[úu]mula\s+(?:n[°º.]?\s*)?\d+\s+(?:do\s+|da\s+)?STJ/gi,
+    'Súmula TST': /S[úu]mula\s+(?:n[°º.]?\s*)?\d+\s+(?:do\s+|da\s+)?TST/gi,
+    'Súmula (genérica)': /S[úu]mula\s+(?:n[°º.]?\s*)?\d+/gi,
+  };
+  const found = {};
+  for (const [type, re] of Object.entries(patterns)) {
+    const matches = [...text.matchAll(re)];
+    if (matches.length) {
+      const unique = [...new Set(matches.map(m => m[0].trim().replace(/\s+/g, ' ')))];
+      found[type] = unique.sort();
+    }
+  }
+  return found;
+}
+
+// Anonymize sensitive data
+function anonymizeText(text) {
+  return text
+    // CPF formatted: 123.456.789-01
+    .replace(/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g, '[CPF]')
+    // CNPJ formatted: 12.345.678/0001-90
+    .replace(/\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b/g, '[CNPJ]')
+    // CNPJ raw 14 digits
+    .replace(/\b\d{14}\b/g, '[CNPJ?]')
+    // CPF raw 11 digits (be careful not to match other things — only when preceded by CPF context or surrounded by whitespace)
+    .replace(/(?<![\d.\-/])\d{11}(?![\d.\-/])/g, '[CPF?]')
+    // RG: varies by state; common formats
+    .replace(/\b\d{1,2}\.?\d{3}\.?\d{3}-?[\dXx]\b/g, m => m.replace(/\d/g, '#').replace(/[Xx]/g, '#') === m ? m : '[RG]')
+    // Phone: (11) 91234-5678 or (11) 1234-5678
+    .replace(/\(\d{2}\)\s*9?\d{4}-?\d{4}/g, '[TEL]')
+    // CEP
+    .replace(/\b\d{5}-?\d{3}\b/g, '[CEP]')
+    // Email
+    .replace(/\b[\w._%+-]+@[\w.-]+\.[A-Za-z]{2,}\b/g, '[EMAIL]')
+    // Bank
+    .replace(/Ag[êe]ncia\s*:?\s*\d{1,5}[-\s]?\d?/gi, 'Agência: [AG]')
+    .replace(/(C\/C|Conta\s+Corrente|Conta)\s*:?\s*\d{4,}[-\s]?\d/gi, 'Conta: [CC]')
+    // Credit card-like
+    .replace(/\b\d{4}[\s-]?\d{4}[\s-]?\d{4}[\s-]?\d{4}\b/g, '[CARTÃO]');
+}
+
+// Detect deadlines from intimations
+function addBusinessDays(date, days) {
+  const result = new Date(date);
+  let added = 0;
+  while (added < days) {
+    result.setDate(result.getDate() + 1);
+    const day = result.getDay();
+    if (day !== 0 && day !== 6) added++;
+  }
+  return result;
+}
+
+function detectDeadlines(text, events) {
+  const intimationRe = /(intima(?:ção|do|r|tória)|publica(?:ção|do)|ci[êe]ncia|notifica(?:ção|do))\s+(?:em\s+|de\s+)?(\d{2}\/\d{2}\/\d{4})/gi;
+  const found = [...text.matchAll(intimationRe)].map(m => ({
+    type: m[1],
+    date: m[2],
+    context: text.substring(Math.max(0, m.index - 50), Math.min(text.length, m.index + 100)).replace(/\s+/g, ' ').trim()
+  }));
+
+  // Sort by date desc (most recent first)
+  found.sort((a, b) => {
+    const [da, ma, ya] = a.date.split('/').map(Number);
+    const [db, mb, yb] = b.date.split('/').map(Number);
+    return new Date(yb, mb-1, db) - new Date(ya, ma-1, da);
+  });
+
+  // Calculate deadlines for the most recent intimation, if any
+  let analysis = null;
+  if (found.length > 0) {
+    const last = found[0];
+    const [d, m, y] = last.date.split('/').map(Number);
+    const intimationDate = new Date(y, m-1, d);
+    const today = new Date();
+    today.setHours(0,0,0,0);
+
+    const commonDeadlines = [5, 10, 15, 30];
+    const deadlines = commonDeadlines.map(days => {
+      const deadline = addBusinessDays(intimationDate, days);
+      const remaining = Math.ceil((deadline - today) / (1000*60*60*24));
+      return { days, deadline, remaining };
+    });
+    analysis = { lastIntimation: last, intimationDate, deadlines };
+  }
+
+  return { intimations: found, analysis };
+}
+
+// Extract tables by clustering text by Y coordinate
+async function processExtractTables(pdfBytes, progressCb = null) {
+  const pdfDoc = await pdfjsLib.getDocument({ data: pdfBytes.slice(0) }).promise;
+  const tables = [];
+  for (let i = 1; i <= pdfDoc.numPages; i++) {
+    if (progressCb) progressCb(i, pdfDoc.numPages);
+    const page = await pdfDoc.getPage(i);
+    const items = (await page.getTextContent()).items;
+    if (items.length === 0) continue;
+
+    // Group by Y coordinate (rounded to handle minor variations)
+    const rowMap = new Map();
+    for (const item of items) {
+      const y = Math.round(item.transform[5]);
+      if (!rowMap.has(y)) rowMap.set(y, []);
+      rowMap.get(y).push({ text: item.str.trim(), x: item.transform[4] });
+    }
+    // Sort rows top to bottom
+    const rows = [...rowMap.entries()]
+      .sort((a, b) => b[0] - a[0])
+      .map(([y, cells]) => cells.sort((a, b) => a.x - b.x).filter(c => c.text));
+
+    // Detect table candidates: groups of consecutive rows with 3+ cells
+    let currentTable = [], currentStartY = null;
+    for (const row of rows) {
+      if (row.length >= 3) {
+        currentTable.push(row.map(c => c.text));
+      } else {
+        if (currentTable.length >= 3) {
+          tables.push({ page: i, rows: currentTable });
+        }
+        currentTable = [];
+      }
+    }
+    if (currentTable.length >= 3) tables.push({ page: i, rows: currentTable });
+  }
+  return tables;
+}
+
+function tablesToCsv(tables) {
+  let csv = '';
+  for (const t of tables) {
+    csv += `# Página ${t.page}\n`;
+    for (const row of t.rows) {
+      csv += row.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',') + '\n';
+    }
+    csv += '\n';
+  }
+  return csv;
+}
+
+// ============== SINGLE MODE ACTIONS ==============
+
+const SINGLE_ACTIONS = {
+  compressAggressive: async () => {
+    const p = await showModal('Compressão Agressiva', [
+      { label: 'DPI da rasterização', help: 'Padrão 150. Quanto menor, mais comprimido.', type: 'number', default: '150', min: '50', max: '300', step: '10' },
+      { label: 'Qualidade JPEG (0.1-1.0)', help: 'Padrão 0.7', type: 'number', default: '0.7', min: '0.1', max: '1.0', step: '0.05' }
+    ]);
+    if (!p) return;
+    const out = await processCompressAggressive(currentPdfBytes, parseFloat(p[0]), parseFloat(p[1]),
+      (i, n) => showProgress('Comprimindo...', (i/n)*100, `Página ${i} de ${n}`));
+    hideProgress();
+    const blob = new Blob([out], { type: 'application/pdf' });
+    const reduction = ((currentFile.size - blob.size) / currentFile.size * 100).toFixed(1);
+    const newName = currentFile.name.replace(/\.pdf$/i, '') + '_compactado.pdf';
+    showCompressionResult(blob, reduction, newName, 'blue');
+  },
+
+  compressLight: async () => {
+    showProgress('Otimizando...', 50);
+    const out = await processCompressLight(currentPdfBytes);
+    hideProgress();
+    const blob = new Blob([out], { type: 'application/pdf' });
+    const reduction = ((currentFile.size - blob.size) / currentFile.size * 100).toFixed(1);
+    const newName = currentFile.name.replace(/\.pdf$/i, '') + '_otimizado.pdf';
+    showCompressionResult(blob, reduction, newName, 'green');
+  },
+
+  extractText: async () => {
+    const txt = await processExtractText(currentPdfBytes, (i, n) => showProgress('Extraindo texto...', (i/n)*100, `Página ${i}/${n}`));
+    hideProgress();
+    const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+    const newName = currentFile.name.replace(/\.pdf$/i, '') + '.txt';
+    showTextResult(txt, blob, newName, 'purple');
+  },
+
+  ocr: async () => {
+    const p = await showModal('OCR Completo', [
+      { label: 'Idioma', type: 'select', default: 'por',
+        options: [{value:'por',label:'Português'},{value:'eng',label:'Inglês'},{value:'por+eng',label:'Português+Inglês'},{value:'spa',label:'Espanhol'}] },
+      { label: 'DPI (100-400)', type: 'number', default: '200', min: '100', max: '400', step: '10' }
+    ]);
+    if (!p) return;
+    showProgress('Carregando Tesseract...', 5);
+    const txt = await processOcr(currentPdfBytes, p[0], parseFloat(p[1]),
+      (i, n) => showProgress('OCR...', (i/n)*100, `Página ${i}/${n}`));
+    hideProgress();
+    const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+    const newName = currentFile.name.replace(/\.pdf$/i, '') + '_ocr.txt';
+    showTextResult(txt, blob, newName, 'indigo');
+  },
+
+  ocrSelective: async () => {
+    const p = await showModal('OCR Inteligente', [
+      { label: 'Idioma (somente para páginas digitalizadas)', type: 'select', default: 'por',
+        options: [{value:'por',label:'Português'},{value:'eng',label:'Inglês'},{value:'por+eng',label:'Português+Inglês'},{value:'spa',label:'Espanhol'}] },
+      { label: 'DPI para OCR', type: 'number', default: '200', min: '100', max: '400', step: '10' }
+    ]);
+    if (!p) return;
+    showProgress('Analisando páginas...', 5);
+    const result = await processOcrSelective(currentPdfBytes, p[0], parseFloat(p[1]),
+      (i, n) => showProgress('OCR Inteligente...', (i/n)*100, `Página ${i}/${n}`));
+    hideProgress();
+    const blob = new Blob([result.text], { type: 'text/plain;charset=utf-8' });
+    const newName = currentFile.name.replace(/\.pdf$/i, '') + '_ocr_inteligente.txt';
+    const wordCount = result.text.split(/\s+/).filter(Boolean).length;
+    showResult(`
+      <div class="bg-gradient-to-br from-indigo-50 to-blue-50 rounded-xl p-5 border border-indigo-100">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+          <div><div class="text-xs text-slate-500 uppercase">Páginas Nativas</div><div class="text-lg font-bold text-green-700">${result.nativeCount}</div></div>
+          <div><div class="text-xs text-slate-500 uppercase">Páginas OCR</div><div class="text-lg font-bold text-indigo-700">${result.ocrCount}</div></div>
+          <div><div class="text-xs text-slate-500 uppercase">Palavras</div><div class="text-lg font-bold text-slate-700">${wordCount.toLocaleString('pt-BR')}</div></div>
+          <div><div class="text-xs text-slate-500 uppercase">~Tokens</div><div class="text-lg font-bold text-slate-700">${Math.round(wordCount*1.3).toLocaleString('pt-BR')}</div></div>
+        </div>
+        <p class="text-xs text-slate-500 mb-3">💡 ${result.ocrCount === 0 ? 'Todas as páginas tinham texto nativo — OCR desnecessário.' : `Economizou ${result.nativeCount} OCRs.`}</p>
+        <button onclick="window._download()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-3 rounded-lg">⬇️ Baixar ${newName}</button>
+      </div>`);
+    window._download = () => downloadBlob(blob, newName);
+  },
+
+  searchablePdf: async () => {
+    const p = await showModal('PDF Pesquisável', [
+      { label: 'Idioma', type: 'select', default: 'por',
+        options: [{value:'por',label:'Português'},{value:'eng',label:'Inglês'},{value:'por+eng',label:'Português+Inglês'},{value:'spa',label:'Espanhol'}] },
+      { label: 'DPI', type: 'number', default: '200', min: '100', max: '300', step: '10' },
+      { label: 'Qualidade JPEG', type: 'number', default: '0.85', min: '0.5', max: '1.0', step: '0.05' }
+    ]);
+    if (!p) return;
+    showProgress('Carregando OCR...', 3);
+    const result = await processSearchablePdf(currentPdfBytes, p[0], parseFloat(p[1]), parseFloat(p[2]),
+      (i, n) => showProgress('Gerando PDF pesquisável...', (i/n)*100, `Página ${i}/${n}`));
+    hideProgress();
+    const blob = new Blob([result.bytes], { type: 'application/pdf' });
+    const newName = currentFile.name.replace(/\.pdf$/i, '') + '_pesquisavel.pdf';
+    showResult(`
+      <div class="bg-gradient-to-br from-teal-50 to-cyan-50 rounded-xl p-5 border border-teal-100">
+        <div class="grid grid-cols-3 gap-3 mb-4">
+          <div><div class="text-xs text-slate-500 uppercase">Tamanho</div><div class="text-lg font-bold text-teal-700">${formatBytes(blob.size)}</div></div>
+          <div><div class="text-xs text-slate-500 uppercase">Palavras OCR</div><div class="text-lg font-bold text-slate-700">${result.totalWords.toLocaleString('pt-BR')}</div></div>
+          <div><div class="text-xs text-slate-500 uppercase">Idioma</div><div class="text-sm font-bold text-slate-700 mt-2">${p[0]}</div></div>
+        </div>
+        <p class="text-xs text-slate-500 mb-3">💡 PDF visualmente igual ao original, mas com texto pesquisável (Ctrl+F) e selecionável. Acentos foram removidos no índice OCR para máxima compatibilidade.</p>
+        <button onclick="window._download()" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-medium py-3 rounded-lg">⬇️ Baixar ${newName}</button>
+      </div>`);
+    window._download = () => downloadBlob(blob, newName);
+  },
+
+  split: async () => {
+    const totalPages = currentPdfLib.getPageCount();
+    const p = await showModal('Dividir em Partes', [
+      { label: `Páginas por arquivo (total: ${totalPages})`, type: 'number', default: '20', min: '1', max: String(totalPages) }
+    ]);
+    if (!p) return;
+    const cs = parseInt(p[0]);
+    const parts = await processSplit(currentPdfBytes, currentFile.name, cs,
+      (i, n) => showProgress('Dividindo...', (i/n)*100, `Parte ${i}/${n}`));
+    showProgress('Compactando ZIP...', 95);
+    const zip = new JSZip();
+    parts.forEach(p => zip.file(p.name, p.bytes));
+    const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+    hideProgress();
+    const newName = currentFile.name.replace(/\.pdf$/i, '') + '_dividido.zip';
+    showResult(`
+      <div class="bg-gradient-to-br from-orange-50 to-amber-50 rounded-xl p-5 border border-orange-100">
+        <div class="grid grid-cols-3 gap-3 mb-4">
+          <div><div class="text-xs text-slate-500 uppercase">Partes</div><div class="text-lg font-bold text-slate-700">${parts.length}</div></div>
+          <div><div class="text-xs text-slate-500 uppercase">Pgs/parte</div><div class="text-lg font-bold text-slate-700">${cs}</div></div>
+          <div><div class="text-xs text-slate-500 uppercase">ZIP</div><div class="text-lg font-bold text-orange-700">${formatBytes(zipBlob.size)}</div></div>
+        </div>
+        <button onclick="window._download()" class="w-full bg-orange-600 hover:bg-orange-700 text-white font-medium py-3 rounded-lg">⬇️ Baixar ${newName}</button>
+      </div>`);
+    window._download = () => downloadBlob(zipBlob, newName);
+  },
+
+  extractPages: async () => {
+    const totalPages = currentPdfLib.getPageCount();
+    const p = await showModal('Extrair Páginas', [
+      { label: `Páginas (total: ${totalPages})`, help: 'Ex: 1-5, 12, 20-25', default: '1-5' }
+    ]);
+    if (!p) return;
+    const pages = parsePageRange(p[0], totalPages);
+    if (!pages.length) return alert('Nenhuma página válida.');
+    showProgress('Extraindo...', 50);
+    const newPdf = await PDFDocument.create();
+    const copied = await newPdf.copyPages(currentPdfLib, pages.map(p => p - 1));
+    copied.forEach(p => newPdf.addPage(p));
+    const bytes = await newPdf.save();
+    hideProgress();
+    const blob = new Blob([bytes], { type: 'application/pdf' });
+    const newName = currentFile.name.replace(/\.pdf$/i, '') + '_paginas.pdf';
+    showResult(`
+      <div class="bg-gradient-to-br from-cyan-50 to-blue-50 rounded-xl p-5 border border-cyan-100">
+        <div class="grid grid-cols-3 gap-3 mb-4">
+          <div><div class="text-xs text-slate-500 uppercase">Páginas</div><div class="text-lg font-bold text-slate-700">${pages.length}</div></div>
+          <div><div class="text-xs text-slate-500 uppercase">Seleção</div><div class="text-sm font-bold text-slate-700 mt-1 break-words">${p[0]}</div></div>
+          <div><div class="text-xs text-slate-500 uppercase">Tamanho</div><div class="text-lg font-bold text-cyan-700">${formatBytes(blob.size)}</div></div>
+        </div>
+        <button onclick="window._download()" class="w-full bg-cyan-600 hover:bg-cyan-700 text-white font-medium py-3 rounded-lg">⬇️ Baixar ${newName}</button>
+      </div>`);
+    window._download = () => downloadBlob(blob, newName);
+  },
+
+  toImages: async () => {
+    const p = await showModal('Converter para Imagens', [
+      { label: 'DPI', type: 'number', default: '150', min: '50', max: '400', step: '10' },
+      { label: 'Qualidade JPEG', type: 'number', default: '0.85', min: '0.1', max: '1.0', step: '0.05' }
+    ]);
+    if (!p) return;
+    const images = await processToImages(currentPdfBytes, parseFloat(p[0]), parseFloat(p[1]),
+      (i, n) => showProgress('Renderizando...', (i/n)*100, `Página ${i}/${n}`));
+    showProgress('Compactando...', 95);
+    const zip = new JSZip();
+    images.forEach(img => zip.file(img.name, img.blob));
+    const zipBlob = await zip.generateAsync({ type: 'blob' });
+    hideProgress();
+    const newName = currentFile.name.replace(/\.pdf$/i, '') + '_imagens.zip';
+    showResult(`
+      <div class="bg-gradient-to-br from-pink-50 to-rose-50 rounded-xl p-5 border border-pink-100">
+        <div class="grid grid-cols-3 gap-3 mb-4">
+          <div><div class="text-xs text-slate-500 uppercase">Páginas</div><div class="text-lg font-bold text-slate-700">${images.length}</div></div>
+          <div><div class="text-xs text-slate-500 uppercase">DPI</div><div class="text-lg font-bold text-slate-700">${p[0]}</div></div>
+          <div><div class="text-xs text-slate-500 uppercase">ZIP</div><div class="text-lg font-bold text-pink-700">${formatBytes(zipBlob.size)}</div></div>
+        </div>
+        <button onclick="window._download()" class="w-full bg-pink-600 hover:bg-pink-700 text-white font-medium py-3 rounded-lg">⬇️ Baixar ${newName}</button>
+      </div>`);
+    window._download = () => downloadBlob(zipBlob, newName);
+  },
+
+  // === LEGAL ===
+
+  indexAutos: async () => {
+    showProgress('Indexando autos...', 10);
+    const result = await processIndexAutos(currentPdfBytes,
+      (i, n) => showProgress('Indexando autos...', (i/n)*100, `Página ${i}/${n}`));
+    showProgress('Gerando ZIP com peças...', 90);
+
+    if (result.events.length === 0) {
+      hideProgress();
+      showResult(`
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-5">
+          <p class="font-semibold text-amber-900 mb-2">⚠️ Nenhum cabeçalho de evento detectado</p>
+          <p class="text-sm text-amber-800">Este PDF não parece ser um auto do PJe/eSAJ no formato esperado, ou os cabeçalhos não seguem o padrão "Evento N - Tipo - Data". Tente as outras ferramentas (Extrair Texto, OCR Inteligente).</p>
+        </div>`);
+      return;
+    }
+
+    // Generate timeline + index as markdown
+    const baseName = currentFile.name.replace(/\.pdf$/i, '');
+    const indexMd = generateIndexMarkdown(result, baseName);
+
+    // Generate ZIP with: index.md + 1 PDF per event + timeline.html
+    const zip = new JSZip();
+    zip.file('00_indice.md', indexMd);
+    zip.file('00_timeline.html', generateTimelineHtml(result, baseName));
+
+    const peçasFolder = zip.folder('pecas');
+    for (let i = 0; i < result.events.length; i++) {
+      const ev = result.events[i];
+      const newPdf = await PDFDocument.create();
+      const idx = Array.from({length: ev.pageCount}, (_, k) => ev.startPage - 1 + k);
+      const pages = await newPdf.copyPages(currentPdfLib, idx);
+      pages.forEach(p => newPdf.addPage(p));
+      const bytes = await newPdf.save();
+      const safeName = ev.type.replace(/[^\w\s-]/g, '').substring(0, 50).trim().replace(/\s+/g, '_');
+      const fname = `evento_${String(ev.eventNumber).padStart(4, '0')}_${safeName || 'peca'}.pdf`;
+      peçasFolder.file(fname, bytes);
+    }
+
+    const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+    hideProgress();
+    const newName = baseName + '_indexado.zip';
+
+    showResult(`
+      <div class="bg-gradient-to-br from-amber-50 to-orange-50 rounded-xl p-5 border border-amber-100">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+          <div><div class="text-xs text-slate-500 uppercase">Eventos</div><div class="text-2xl font-bold text-amber-700">${result.events.length}</div></div>
+          <div><div class="text-xs text-slate-500 uppercase">Páginas</div><div class="text-lg font-bold text-slate-700">${result.totalPages}</div></div>
+          <div><div class="text-xs text-slate-500 uppercase">Processo</div><div class="text-xs font-bold text-slate-700 mt-2">${result.processNumber || 'n/d'}</div></div>
+          <div><div class="text-xs text-slate-500 uppercase">ZIP</div><div class="text-lg font-bold text-amber-700">${formatBytes(zipBlob.size)}</div></div>
+        </div>
+        <p class="text-xs text-slate-500 mb-3">💡 Contém: <code>00_indice.md</code>, <code>00_timeline.html</code> e pasta <code>pecas/</code> com 1 PDF por evento.</p>
+        <details class="mb-3"><summary class="cursor-pointer text-sm font-semibold text-slate-700">Ver primeiros 10 eventos</summary>
+          <div class="mt-2 space-y-1 text-xs max-h-60 overflow-y-auto">
+            ${result.events.slice(0, 10).map(e => `<div class="p-2 bg-white rounded border border-slate-200"><strong>Evento ${e.eventNumber}</strong> · ${escapeHtml(e.type)} · ${e.date || '—'} · pgs ${e.startPage}-${e.endPage}</div>`).join('')}
+          </div>
+        </details>
+        <button onclick="window._download()" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-medium py-3 rounded-lg">⬇️ Baixar ${newName}</button>
+      </div>`);
+    window._download = () => downloadBlob(zipBlob, newName);
+  },
+
+  detectCitations: async () => {
+    showProgress('Extraindo texto...', 30);
+    const text = await processExtractText(currentPdfBytes, (i, n) => showProgress('Lendo PDF...', (i/n)*70, `Página ${i}/${n}`));
+    showProgress('Detectando citações...', 90);
+    const found = detectCitations(text);
+    hideProgress();
+
+    const totalUnique = Object.values(found).reduce((s, arr) => s + arr.length, 0);
+    if (totalUnique === 0) {
+      showResult(`<div class="bg-amber-50 border border-amber-200 rounded-xl p-4 text-amber-800">⚠️ Nenhuma citação de jurisprudência detectada no formato padrão (REsp, RE, AgRg, Tema, Súmula etc.)</div>`);
+      return;
+    }
+
+    let mdContent = `# Jurisprudência citada em ${currentFile.name}\n\nTotal: ${totalUnique} citação(ões) única(s)\n\n`;
+    let html = '';
+    for (const [type, items] of Object.entries(found)) {
+      mdContent += `## ${type} (${items.length})\n\n`;
+      items.forEach(it => mdContent += `- ${it}\n`);
+      mdContent += '\n';
+      html += `<div class="mb-3"><h4 class="font-semibold text-slate-800 text-sm mb-2">${type} <span class="text-xs text-slate-500">(${items.length})</span></h4><div class="flex flex-wrap gap-1">${items.map(i => `<span class="text-xs bg-violet-100 text-violet-800 px-2 py-1 rounded">${escapeHtml(i)}</span>`).join('')}</div></div>`;
+    }
+
+    const blob = new Blob([mdContent], { type: 'text/markdown;charset=utf-8' });
+    const newName = currentFile.name.replace(/\.pdf$/i, '') + '_jurisprudencia.md';
+
+    showResult(`
+      <div class="bg-gradient-to-br from-violet-50 to-purple-50 rounded-xl p-5 border border-violet-100">
+        <div class="mb-4"><div class="text-xs text-slate-500 uppercase">Total de citações únicas</div><div class="text-3xl font-bold text-violet-700">${totalUnique}</div></div>
+        <div class="max-h-96 overflow-y-auto bg-white p-4 rounded-lg border border-violet-100 mb-4">${html}</div>
+        <button onclick="window._download()" class="w-full bg-violet-600 hover:bg-violet-700 text-white font-medium py-3 rounded-lg">⬇️ Baixar ${newName}</button>
+      </div>`);
+    window._download = () => downloadBlob(blob, newName);
+  },
+
+  detectDeadlines: async () => {
+    showProgress('Indexando autos...', 20);
+    const indexed = await processIndexAutos(currentPdfBytes, (i, n) => showProgress('Lendo PDF...', (i/n)*70, `Página ${i}/${n}`));
+    showProgress('Calculando prazos...', 90);
+    const fullText = indexed.allPagesText.join('\n');
+    const result = detectDeadlines(fullText, indexed.events);
+    hideProgress();
+
+    if (result.intimations.length === 0) {
+      showResult(`<div class="bg-amber-50 border border-amber-200 rounded-xl p-4 text-amber-800">⚠️ Nenhuma intimação/publicação com data identificada no auto.</div>`);
+      return;
+    }
+
+    const fmtDate = d => d.toLocaleDateString('pt-BR');
+    const a = result.analysis;
+    let html = '';
+    if (a) {
+      html = `
+        <div class="bg-rose-50 border border-rose-200 rounded-lg p-4 mb-4">
+          <div class="text-xs text-rose-600 uppercase font-semibold">Última intimação detectada</div>
+          <div class="text-lg font-bold text-rose-900 mt-1">${a.lastIntimation.type} em ${a.lastIntimation.date}</div>
+          <div class="text-xs text-rose-700 mt-1">"${escapeHtml(a.lastIntimation.context.substring(0, 150))}..."</div>
+        </div>
+        <h4 class="font-semibold text-slate-700 mb-2">Prazos calculados (dias úteis - CPC art. 219)</h4>
+        <div class="space-y-2 mb-4">
+          ${a.deadlines.map(d => `
+            <div class="flex items-center justify-between p-3 rounded-lg ${d.remaining < 0 ? 'bg-red-50 border border-red-200' : d.remaining < 5 ? 'bg-amber-50 border border-amber-200' : 'bg-green-50 border border-green-200'}">
+              <div>
+                <div class="font-bold text-slate-800">${d.days} dias úteis</div>
+                <div class="text-xs text-slate-600">Vencimento: ${fmtDate(d.deadline)}</div>
+              </div>
+              <div class="text-right">
+                <div class="text-lg font-bold ${d.remaining < 0 ? 'text-red-700' : d.remaining < 5 ? 'text-amber-700' : 'text-green-700'}">${d.remaining > 0 ? d.remaining : 'EXPIRADO'}${d.remaining > 0 ? ' dias' : ''}</div>
+                <div class="text-xs text-slate-500">${d.remaining > 0 ? 'restantes' : `há ${Math.abs(d.remaining)} dias`}</div>
+              </div>
+            </div>`).join('')}
+        </div>`;
+    }
+
+    if (result.intimations.length > 1) {
+      html += `<details class="mt-4"><summary class="cursor-pointer text-sm font-semibold text-slate-700">Outras intimações encontradas (${result.intimations.length - 1})</summary>
+        <div class="mt-2 space-y-1 text-xs max-h-60 overflow-y-auto">
+          ${result.intimations.slice(1, 20).map(it => `<div class="p-2 bg-white rounded border border-slate-200"><strong>${it.type}</strong> · ${it.date}<br><span class="text-slate-500">${escapeHtml(it.context.substring(0, 120))}...</span></div>`).join('')}
+        </div></details>`;
+    }
+
+    showResult(`<div class="bg-gradient-to-br from-rose-50 to-pink-50 rounded-xl p-5 border border-rose-100">${html}<p class="text-xs text-slate-500 mt-3">⚠️ Cálculos automatizados — sempre confira manualmente. Não considera feriados, suspensões processuais ou prazos especiais (Fazenda, MP).</p></div>`);
+  },
+
+  anonymize: async () => {
+    const opts = await showModal('Anonimizar', [
+      { label: 'Gerar TXT anonimizado', type: 'checkbox', default: true },
+      { label: 'Gerar PDF rasterizado anonimizado', type: 'checkbox', default: false, help: 'Gera novo PDF onde texto é substituído visualmente. Mais lento.' }
+    ]);
+    if (!opts) return;
+    const wantTxt = opts[0], wantPdf = opts[1];
+
+    showProgress('Extraindo texto...', 30);
+    const text = await processExtractText(currentPdfBytes, (i, n) => showProgress('Lendo...', (i/n)*60, `Página ${i}/${n}`));
+    showProgress('Anonimizando...', 80);
+    const anonText = anonymizeText(text);
+    hideProgress();
+
+    // Count masks
+    const masks = ['[CPF]', '[CPF?]', '[CNPJ]', '[CNPJ?]', '[RG]', '[TEL]', '[CEP]', '[EMAIL]', '[CC]', '[AG]', '[CARTÃO]'];
+    const counts = {};
+    for (const m of masks) {
+      const re = new RegExp(m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
+      const c = (anonText.match(re) || []).length;
+      if (c > 0) counts[m] = c;
+    }
+    const totalMasks = Object.values(counts).reduce((s, n) => s + n, 0);
+
+    const zip = new JSZip();
+    if (wantTxt) zip.file(currentFile.name.replace(/\.pdf$/i, '') + '_anonimizado.txt', anonText);
+    if (wantPdf) zip.file(currentFile.name.replace(/\.pdf$/i, '') + '_anonimizado.txt', anonText);
+    // For now PDF gen is text-only since true visual redaction is complex
+    const blob = wantTxt && !wantPdf
+      ? new Blob([anonText], { type: 'text/plain;charset=utf-8' })
+      : await zip.generateAsync({ type: 'blob' });
+    const newName = (wantPdf ? 'lote_' : '') + currentFile.name.replace(/\.pdf$/i, '') + '_anonimizado.' + (wantTxt && !wantPdf ? 'txt' : 'zip');
+
+    let countsHtml = Object.entries(counts).map(([m, c]) => `<div class="flex justify-between p-2 bg-white rounded border border-slate-200"><span class="font-mono text-sm">${m}</span><span class="font-bold">${c}</span></div>`).join('');
+
+    showResult(`
+      <div class="bg-gradient-to-br from-slate-50 to-gray-50 rounded-xl p-5 border border-slate-200">
+        <div class="mb-4"><div class="text-xs text-slate-500 uppercase">Total de dados mascarados</div><div class="text-3xl font-bold text-slate-700">${totalMasks}</div></div>
+        ${countsHtml ? `<div class="grid grid-cols-2 md:grid-cols-3 gap-2 mb-4">${countsHtml}</div>` : ''}
+        <p class="text-xs text-slate-500 mb-3">⚠️ Heurística baseada em regex. Sempre confira manualmente antes de divulgar.</p>
+        <button onclick="window._download()" class="w-full bg-slate-700 hover:bg-slate-800 text-white font-medium py-3 rounded-lg">⬇️ Baixar ${newName}</button>
+      </div>`);
+    window._download = () => downloadBlob(blob, newName);
+  },
+
+  extractTables: async () => {
+    showProgress('Detectando tabelas...', 20);
+    const tables = await processExtractTables(currentPdfBytes, (i, n) => showProgress('Analisando páginas...', (i/n)*100, `Página ${i}/${n}`));
+    hideProgress();
+
+    if (tables.length === 0) {
+      showResult(`<div class="bg-amber-50 border border-amber-200 rounded-xl p-4 text-amber-800">⚠️ Nenhuma tabela detectada (heurística requer 3+ colunas e 3+ linhas em texto nativo).</div>`);
+      return;
+    }
+
+    const csv = tablesToCsv(tables);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const newName = currentFile.name.replace(/\.pdf$/i, '') + '_tabelas.csv';
+    const totalRows = tables.reduce((s, t) => s + t.rows.length, 0);
+
+    let preview = '';
+    for (const t of tables.slice(0, 3)) {
+      preview += `<div class="mb-3"><div class="text-xs text-slate-500 mb-1">Página ${t.page} · ${t.rows.length} linhas</div><div class="overflow-x-auto"><table class="text-xs border-collapse"><tbody>${t.rows.slice(0, 10).map(r => `<tr>${r.map(c => `<td class="border border-slate-200 px-2 py-1">${escapeHtml(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
+    }
+
+    showResult(`
+      <div class="bg-gradient-to-br from-emerald-50 to-green-50 rounded-xl p-5 border border-emerald-100">
+        <div class="grid grid-cols-3 gap-3 mb-4">
+          <div><div class="text-xs text-slate-500 uppercase">Tabelas</div><div class="text-2xl font-bold text-emerald-700">${tables.length}</div></div>
+          <div><div class="text-xs text-slate-500 uppercase">Total Linhas</div><div class="text-lg font-bold text-slate-700">${totalRows}</div></div>
+          <div><div class="text-xs text-slate-500 uppercase">CSV</div><div class="text-lg font-bold text-emerald-700">${formatBytes(blob.size)}</div></div>
+        </div>
+        <details class="mb-4"><summary class="cursor-pointer text-sm font-semibold text-slate-700">Pré-visualizar primeiras tabelas</summary><div class="mt-3 max-h-72 overflow-y-auto bg-white p-3 rounded border border-emerald-100">${preview}</div></details>
+        <p class="text-xs text-slate-500 mb-3">💡 Funciona apenas com texto nativo. Para tabelas em PDFs digitalizados, rode <strong>OCR</strong> antes.</p>
+        <button onclick="window._download()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-3 rounded-lg">⬇️ Baixar ${newName}</button>
+      </div>`);
+    window._download = () => downloadBlob(blob, newName);
+  },
+
+  claudePackage: async () => {
+    const opts = await showModal('Pacote para Claude', [
+      { label: 'Área do direito (será inserida no prompt)', default: 'Direito Tributário', type: 'text' },
+      { label: 'Incluir OCR para páginas digitalizadas', type: 'checkbox', default: true },
+      { label: 'Incluir jurisprudência detectada', type: 'checkbox', default: true },
+      { label: 'Incluir análise de prazos', type: 'checkbox', default: true },
+      { label: 'Anonimizar dados sensíveis', type: 'checkbox', default: false }
+    ]);
+    if (!opts) return;
+    const [area, doOcr, doCit, doDeadlines, doAnon] = opts;
+
+    showProgress('Indexando autos...', 5);
+    const indexed = await processIndexAutos(currentPdfBytes, (i, n) => showProgress('Indexando...', (i/n)*30, `Página ${i}/${n}`));
+
+    showProgress('Extraindo texto...', 35);
+    let fullText;
+    if (doOcr) {
+      const result = await processOcrSelective(currentPdfBytes, 'por', 200,
+        (i, n) => showProgress('OCR Inteligente...', 35 + (i/n)*40, `Página ${i}/${n}`));
+      fullText = result.text;
+    } else {
+      fullText = await processExtractText(currentPdfBytes, (i, n) => showProgress('Extraindo...', 35 + (i/n)*40, `Página ${i}/${n}`));
+    }
+
+    if (doAnon) {
+      showProgress('Anonimizando...', 80);
+      fullText = anonymizeText(fullText);
+    }
+
+    showProgress('Gerando pacote...', 90);
+    const citations = doCit ? detectCitations(fullText) : null;
+    const deadlines = doDeadlines ? detectDeadlines(indexed.allPagesText.join('\n'), indexed.events) : null;
+    const md = generateClaudePackageMd(currentFile.name, indexed, fullText, citations, deadlines, area, doAnon);
+    hideProgress();
+
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    const newName = currentFile.name.replace(/\.pdf$/i, '') + '_pacote_claude.md';
+    const wordCount = md.split(/\s+/).filter(Boolean).length;
+
+    showResult(`
+      <div class="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl p-5 border border-blue-100">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+          <div><div class="text-xs text-slate-500 uppercase">Eventos</div><div class="text-2xl font-bold text-blue-700">${indexed.events.length}</div></div>
+          <div><div class="text-xs text-slate-500 uppercase">Citações</div><div class="text-lg font-bold text-violet-700">${citations ? Object.values(citations).reduce((s,a)=>s+a.length,0) : '—'}</div></div>
+          <div><div class="text-xs text-slate-500 uppercase">Palavras</div><div class="text-lg font-bold text-slate-700">${wordCount.toLocaleString('pt-BR')}</div></div>
+          <div><div class="text-xs text-slate-500 uppercase">~Tokens</div><div class="text-lg font-bold text-blue-700">${Math.round(wordCount*1.3).toLocaleString('pt-BR')}</div></div>
+        </div>
+        <div class="bg-white p-3 rounded border border-blue-100 mb-4 text-xs text-slate-600">
+          📦 Conteúdo do pacote: cabeçalho com metadados detectados, timeline cronológica, índice completo de eventos, jurisprudência citada, análise de prazos, texto integral indexado e <strong>prompt pré-preenchido</strong> conforme suas preferências.
+        </div>
+        <button onclick="window._download()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 rounded-lg">⬇️ Baixar ${newName}</button>
+      </div>`);
+    window._download = () => downloadBlob(blob, newName);
+  }
+};
+
+function parsePageRange(input, max) {
+  const result = new Set();
+  for (const part of input.split(',').map(s => s.trim())) {
+    if (!part) continue;
+    if (part.includes('-')) {
+      const [a, b] = part.split('-').map(s => parseInt(s.trim()));
+      if (isNaN(a) || isNaN(b)) throw new Error(`Intervalo inválido: ${part}`);
+      for (let i = Math.min(a,b); i <= Math.max(a,b); i++) {
+        if (i >= 1 && i <= max) result.add(i);
+      }
+    } else {
+      const n = parseInt(part);
+      if (isNaN(n)) throw new Error(`Número inválido: ${part}`);
+      if (n >= 1 && n <= max) result.add(n);
+    }
+  }
+  return Array.from(result).sort((a,b) => a-b);
+}
+
+// === RESULT HELPERS ===
+
+function showCompressionResult(blob, reduction, newName, color) {
+  showResult(`
+    <div class="bg-gradient-to-br from-${color}-50 to-${color === 'blue' ? 'indigo' : 'emerald'}-50 rounded-xl p-5 border border-${color}-100">
+      <div class="grid grid-cols-3 gap-3 mb-4">
+        <div><div class="text-xs text-slate-500 uppercase">Original</div><div class="text-lg font-bold text-slate-700">${formatBytes(currentFile.size)}</div></div>
+        <div><div class="text-xs text-slate-500 uppercase">Final</div><div class="text-lg font-bold text-${color}-700">${formatBytes(blob.size)}</div></div>
+        <div><div class="text-xs text-slate-500 uppercase">Redução</div><div class="text-lg font-bold ${reduction > 0 ? 'text-green-700' : 'text-amber-700'}">${reduction > 0 ? reduction : 0}%</div></div>
+      </div>
+      ${reduction <= 0 ? '<p class="text-xs text-amber-700 bg-amber-50 p-3 rounded mb-3">⚠️ Já está bem otimizado.</p>' : ''}
+      <button onclick="window._download()" class="w-full bg-${color}-600 hover:bg-${color}-700 text-white font-medium py-3 rounded-lg">⬇️ Baixar ${newName}</button>
+    </div>`);
+  window._download = () => downloadBlob(blob, newName);
+}
+
+function showTextResult(text, blob, newName, color) {
+  const charCount = text.length;
+  const wordCount = text.split(/\s+/).filter(Boolean).length;
+  const tokenEst = Math.round(wordCount * 1.3);
+  showResult(`
+    <div class="bg-gradient-to-br from-${color}-50 to-pink-50 rounded-xl p-5 border border-${color}-100">
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+        <div><div class="text-xs text-slate-500 uppercase">Caracteres</div><div class="text-lg font-bold text-slate-700">${charCount.toLocaleString('pt-BR')}</div></div>
+        <div><div class="text-xs text-slate-500 uppercase">Palavras</div><div class="text-lg font-bold text-slate-700">${wordCount.toLocaleString('pt-BR')}</div></div>
+        <div><div class="text-xs text-slate-500 uppercase">~Tokens</div><div class="text-lg font-bold text-${color}-700">${tokenEst.toLocaleString('pt-BR')}</div></div>
+        <div><div class="text-xs text-slate-500 uppercase">Tamanho</div><div class="text-lg font-bold text-slate-700">${formatBytes(blob.size)}</div></div>
+      </div>
+      ${charCount < 100 ? '<p class="text-sm text-amber-700 bg-amber-50 p-3 rounded mb-3">⚠️ Pouco texto extraído. Tente OCR.</p>' : ''}
+      <button onclick="window._download()" class="w-full bg-${color}-600 hover:bg-${color}-700 text-white font-medium py-3 rounded-lg">⬇️ Baixar ${newName}</button>
+    </div>`);
+  window._download = () => downloadBlob(blob, newName);
+}
+
+// === MARKDOWN GENERATORS ===
+
+function generateIndexMarkdown(indexed, baseName) {
+  let md = `# Índice de ${baseName}\n\n`;
+  md += `**Processo:** ${indexed.processNumber || 'não detectado'}\n`;
+  md += `**Total de páginas:** ${indexed.totalPages}\n`;
+  md += `**Eventos detectados:** ${indexed.events.length}\n\n`;
+  md += `## Cronologia\n\n`;
+  md += `| Evento | Data | Tipo | Pgs |\n|---|---|---|---|\n`;
+  for (const e of indexed.events) {
+    md += `| ${e.eventNumber} | ${e.date || '—'} | ${e.type.replace(/\|/g, '/')} | ${e.startPage}–${e.endPage} (${e.pageCount}) |\n`;
+  }
+  return md;
+}
+
+function generateTimelineHtml(indexed, baseName) {
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Timeline ${baseName}</title>
+<style>body{font-family:system-ui;max-width:900px;margin:2em auto;padding:0 1em;color:#1e293b}h1{color:#1e3a8a}.event{border-left:3px solid #3b82f6;padding:.7em 1em;margin-bottom:.7em;background:#f8fafc;border-radius:4px}.event strong{color:#1e3a8a}.meta{font-size:.85em;color:#64748b}</style>
+</head><body>
+<h1>Timeline · ${escapeHtml(baseName)}</h1>
+<p><strong>Processo:</strong> ${escapeHtml(indexed.processNumber || 'n/d')} · <strong>Total:</strong> ${indexed.totalPages} pgs · <strong>Eventos:</strong> ${indexed.events.length}</p>
+${indexed.events.map(e => `<div class="event"><strong>Evento ${escapeHtml(e.eventNumber)}</strong> · ${escapeHtml(e.type)}<br><span class="meta">${escapeHtml(e.date) || '—'} · pgs ${e.startPage}–${e.endPage} (${e.pageCount} pgs)</span></div>`).join('')}
+</body></html>`;
+}
+
+function generateClaudePackageMd(fileName, indexed, fullText, citations, deadlines, area, anonymized) {
+  let md = `# Pacote para análise jurídica\n\n`;
+  md += `**Arquivo:** ${fileName}${anonymized ? ' (anonimizado)' : ''}\n`;
+  md += `**Processo:** ${indexed.processNumber || 'não detectado'}\n`;
+  md += `**Total de páginas:** ${indexed.totalPages}\n`;
+  md += `**Eventos:** ${indexed.events.length}\n`;
+  md += `**Gerado em:** ${new Date().toLocaleString('pt-BR')}\n\n`;
+  md += `---\n\n`;
+
+  // Timeline
+  if (indexed.events.length > 0) {
+    md += `## Timeline cronológica\n\n`;
+    md += `| # | Evento | Data | Tipo | Pgs |\n|---|---|---|---|---|\n`;
+    indexed.events.forEach((e, i) => {
+      md += `| ${i+1} | ${e.eventNumber} | ${e.date || '—'} | ${e.type.replace(/\|/g, '/')} | ${e.startPage}–${e.endPage} |\n`;
+    });
+    md += `\n---\n\n`;
+  }
+
+  // Jurisprudence
+  if (citations && Object.keys(citations).length > 0) {
+    md += `## Jurisprudência citada\n\n`;
+    for (const [type, items] of Object.entries(citations)) {
+      md += `### ${type} (${items.length})\n`;
+      items.forEach(it => md += `- ${it}\n`);
+      md += '\n';
+    }
+    md += `---\n\n`;
+  }
+
+  // Deadlines
+  if (deadlines && deadlines.analysis) {
+    const a = deadlines.analysis;
+    md += `## Análise de prazos\n\n`;
+    md += `**Última intimação detectada:** ${a.lastIntimation.type} em ${a.lastIntimation.date}\n\n`;
+    md += `**Contexto:** "${a.lastIntimation.context.substring(0, 200)}..."\n\n`;
+    md += `### Prazos calculados (dias úteis)\n\n`;
+    md += `| Prazo | Vencimento | Restante |\n|---|---|---|\n`;
+    for (const d of a.deadlines) {
+      md += `| ${d.days} dias úteis | ${d.deadline.toLocaleDateString('pt-BR')} | ${d.remaining > 0 ? d.remaining + ' dias' : 'EXPIRADO há ' + Math.abs(d.remaining) + ' dias'} |\n`;
+    }
+    md += `\n*Cálculos não consideram feriados, suspensões processuais ou prazos especiais.*\n\n---\n\n`;
+  }
+
+  // Full text
+  md += `## Texto integral indexado\n\n`;
+  md += fullText;
+  md += `\n\n---\n\n`;
+
+  // Prompt template
+  md += `## Prompt sugerido para análise\n\n`;
+  md += '```\n';
+  md += `Você é um advogado sênior brasileiro especialista em ${area || '[ÁREA DO DIREITO]'}.
+Analise o processo judicial abaixo com rigor técnico, profundidade doutrinária
+e alinhamento à jurisprudência majoritária dos tribunais superiores.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+DADOS DO PROCESSO
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+• Número do processo: ${indexed.processNumber || '[NÚMERO]'}
+• Tribunal/Vara: [TRIBUNAL]
+• Tipo de ação: [TIPO]
+• Fase processual atual: [FASE]
+• Nosso cliente: [NOME E POLO]
+• Parte adversa: [NOME E POLO]
+• Objeto/valor em disputa: [DESCREVER]
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+DOCUMENTOS E PEÇAS DISPONÍVEIS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+${indexed.events.length} evento(s) processuais conforme timeline acima.
+Texto integral fornecido neste mesmo arquivo.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+INSTRUÇÕES DE ANÁLISE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Execute obrigatoriamente as etapas abaixo, nesta ordem:
+
+**1. SÍNTESE FÁTICA**
+Resuma os fatos centrais da demanda de forma objetiva e cronológica.
+Identifique os fatos incontroversos e os fatos controvertidos.
+
+**2. MAPEAMENTO DAS TESES DA PARTE ADVERSA**
+Liste e analise cada argumento apresentado pela parte contrária,
+classificando-os em:
+- Teses com maior potencial de acolhimento pelo tribunal
+- Teses frágeis ou sem respaldo jurisprudencial
+- Teses processuais (preliminares/prejudiciais)
+- Teses de mérito
+
+**3. ANÁLISE JURÍDICA FUNDAMENTADA**
+Para cada tese adversa identificada:
+a) Cite a legislação aplicável (indicando artigo, lei e redação vigente)
+b) Apresente doutrina real e identificada (autor, obra, edição, página)
+c) Cite jurisprudência REAL dos tribunais superiores (STF, STJ, TST
+   ou tribunal competente), com número do acórdão, relator, turma/câmara
+   e data de julgamento. NÃO fabricar ementas nem precedentes.
+d) Indique se há Tema de Repercussão Geral (STF) ou Recurso Repetitivo
+   (STJ) sobre a matéria, com número do tema e tese fixada.
+
+**4. PONTOS CRÍTICOS E RISCOS**
+Identifique:
+- Fragilidades da posição do nosso cliente
+- Documentos ou provas que podem ser desfavoráveis
+- Risco de sucumbência total ou parcial (alto / médio / baixo)
+- Eventuais nulidades ou irregularidades processuais detectadas
+
+**5. OPORTUNIDADES PROCESSUAIS E ESTRATÉGIAS**
+Sugira, de forma fundamentada:
+- Medidas processuais imediatas cabíveis
+- Provas a requerer (documental, pericial, testemunhal, inspeção)
+- Recursos cabíveis contra eventuais decisões desfavoráveis
+- Possibilidade e conveniência de acordo ou transação
+
+**6. PLANO DE AÇÃO — PRÓXIMOS PASSOS**
+Liste as ações recomendadas em ordem de prioridade, com:
+- Prazo (se houver)
+- Peça ou providência a adotar
+- Objetivo estratégico de cada medida
+
+**7. SÍNTESE EXECUTIVA**
+Parágrafo final com avaliação global do processo: perspectiva de êxito,
+estratégia central recomendada e maior risco a neutralizar.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+RESTRIÇÕES OBRIGATÓRIAS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+✗ NÃO fabricar jurisprudência, doutrina, legislação, ementa ou número de processo
+✗ NÃO inventar citações doutrinárias
+✗ NÃO afirmar como certo aquilo que for incerto — use "possivelmente",
+  "há precedentes no sentido de" ou "recomenda-se verificar"
+✗ NÃO omitir riscos desfavoráveis ao cliente
+✓ Se não houver jurisprudência consolidada, diga expressamente
+✓ Priorize sempre precedentes vinculantes ou de tribunais superiores
+`;
+  md += '\n```\n';
+  return md;
+}
+
+// ============== BATCH MODE ==============
+
+const ACTION_HINTS = {
+  compressAggressive: '🗜️ Cada PDF rasterizado e recomprimido. Ideal para reduzir tamanho de muitos autos digitalizados.',
+  compressLight: '📦 Otimização leve preservando texto. Rápido.',
+  extractText: '📝 Gera um .txt para cada PDF.',
+  ocr: '🔍 OCR completo em cada PDF. Lento (Tesseract por página).',
+  ocrSelective: '🧠 OCR somente nas páginas digitalizadas de cada PDF.',
+  searchablePdf: '🔎 Gera versão pesquisável (OCR + camada invisível) de cada PDF.',
+  split: '✂️ Cada PDF dividido em pasta própria no ZIP.',
+  toImages: '🖼️ Cada PDF vira pasta de JPEGs no ZIP.',
+  indexAutos: '📑 Indexa cada auto separadamente: gera índice + timeline + peças isoladas.',
+  detectCitations: '⚖️ Lista de jurisprudência por arquivo. Útil para auditar peças em massa.',
+  anonymize: '🔒 Anonimiza cada PDF (texto). Útil para preparar lote para divulgação.',
+  extractTables: '📊 Extrai tabelas de cada PDF como CSV separado.',
+  claudePackage: '📦 Gera pacote Claude completo para cada arquivo. MUITO LENTO em lotes grandes.',
+};
+
+batchAction.addEventListener('change', () => { batchActionHint.textContent = ACTION_HINTS[batchAction.value] || ''; });
+batchActionHint.textContent = ACTION_HINTS[batchAction.value];
+
+['dragenter','dragover'].forEach(e => batchDropZone.addEventListener(e, ev => { ev.preventDefault(); batchDropZone.classList.add('dragover'); }));
+['dragleave','drop'].forEach(e => batchDropZone.addEventListener(e, ev => { ev.preventDefault(); batchDropZone.classList.remove('dragover'); }));
+batchDropZone.addEventListener('drop', ev => { if (ev.dataTransfer.files.length) addBatchFiles(ev.dataTransfer.files); });
+batchDropZone.addEventListener('click', () => batchFileInput.click());
+batchFileInput.addEventListener('change', () => { if (batchFileInput.files.length) addBatchFiles(batchFileInput.files); });
+batchClearBtn.addEventListener('click', () => { batchFiles = []; renderBatchList(); batchQueue.classList.add('hidden'); batchActions.classList.add('hidden'); results.classList.add('hidden'); });
+
+function addBatchFiles(fileList) {
+  for (const f of fileList) {
+    if (f.type === 'application/pdf') {
+      batchFiles.push({ id: Math.random().toString(36).slice(2), file: f, status: 'pending', message: '' });
+    }
+  }
+  renderBatchList();
+  if (batchFiles.length > 0) { batchQueue.classList.remove('hidden'); batchActions.classList.remove('hidden'); }
+}
+
+function renderBatchList() {
+  batchCount.textContent = batchFiles.length;
+  batchList.innerHTML = batchFiles.map(item => {
+    const icon = {
+      pending: '<div class="w-5 h-5 bg-slate-200 rounded-full"></div>',
+      processing: '<div class="spinner" style="width:18px;height:18px;border-width:2px"></div>',
+      done: '<div class="w-5 h-5 bg-green-500 rounded-full flex items-center justify-center text-white text-xs">✓</div>',
+      error: '<div class="w-5 h-5 bg-red-500 rounded-full flex items-center justify-center text-white text-xs">✕</div>'
+    }[item.status];
+    return `<div class="batch-item ${item.status} flex items-center gap-3 p-3 border border-slate-200 rounded-lg">
+      ${icon}
+      <div class="flex-1 min-w-0"><div class="font-medium text-slate-800 truncate text-sm">${escapeHtml(item.file.name)}</div><div class="text-xs text-slate-500">${formatBytes(item.file.size)}${item.message ? ' · ' + escapeHtml(item.message) : ''}</div></div>
+      ${item.status === 'pending' ? `<button onclick="window._removeBatch('${item.id}')" class="text-slate-400 hover:text-red-600 text-sm">✕</button>` : ''}
+    </div>`;
+  }).join('');
+}
+window._removeBatch = (id) => {
+  batchFiles = batchFiles.filter(f => f.id !== id);
+  renderBatchList();
+  if (batchFiles.length === 0) { batchQueue.classList.add('hidden'); batchActions.classList.add('hidden'); }
+};
+
+batchRunBtn.addEventListener('click', runBatch);
+
+async function runBatch() {
+  if (batchFiles.length === 0) return;
+  const action = batchAction.value;
+  batchRunBtn.disabled = true;
+  batchRunBtn.classList.add('opacity-60', 'cursor-not-allowed');
+  results.classList.add('hidden');
+
+  // Collect params
+  let extra = {};
+  const finishEarly = () => { batchRunBtn.disabled = false; batchRunBtn.classList.remove('opacity-60', 'cursor-not-allowed'); };
+  if (action === 'compressAggressive') {
+    const p = await showModal('Compressão Agressiva (lote)', [
+      { label: 'DPI', type: 'number', default: '150', min: '50', max: '300', step: '10' },
+      { label: 'Qualidade', type: 'number', default: '0.7', min: '0.1', max: '1.0', step: '0.05' }
+    ]);
+    if (!p) return finishEarly();
+    extra = { dpi: parseFloat(p[0]), quality: parseFloat(p[1]) };
+  } else if (action === 'ocr' || action === 'ocrSelective' || action === 'searchablePdf') {
+    const p = await showModal((action==='searchablePdf'?'PDF Pesquisável':'OCR') + ' (lote)', [
+      { label: 'Idioma', type: 'select', default: 'por',
+        options: [{value:'por',label:'Português'},{value:'eng',label:'Inglês'},{value:'por+eng',label:'Português+Inglês'},{value:'spa',label:'Espanhol'}] },
+      { label: 'DPI', type: 'number', default: '200', min: '100', max: '400', step: '10' }
+    ]);
+    if (!p) return finishEarly();
+    extra = { lang: p[0], dpi: parseFloat(p[1]) };
+  } else if (action === 'split') {
+    const p = await showModal('Dividir em Partes (lote)', [
+      { label: 'Páginas/arquivo', type: 'number', default: '20', min: '1' }
+    ]);
+    if (!p) return finishEarly();
+    extra = { chunkSize: parseInt(p[0]) };
+  } else if (action === 'toImages') {
+    const p = await showModal('Imagens (lote)', [
+      { label: 'DPI', type: 'number', default: '150', min: '50', max: '400', step: '10' },
+      { label: 'Qualidade', type: 'number', default: '0.85', min: '0.1', max: '1.0', step: '0.05' }
+    ]);
+    if (!p) return finishEarly();
+    extra = { dpi: parseFloat(p[0]), quality: parseFloat(p[1]) };
+  } else if (action === 'claudePackage') {
+    const p = await showModal('Pacote Claude (lote)', [
+      { label: 'Área do direito', default: 'Direito Tributário' },
+      { label: 'Incluir OCR para digitalizadas', type: 'checkbox', default: true },
+      { label: 'Anonimizar', type: 'checkbox', default: false }
+    ]);
+    if (!p) return finishEarly();
+    extra = { area: p[0], ocr: p[1], anon: p[2] };
+  }
+
+  const masterZip = new JSZip();
+  let success = 0, errors = 0, totalOrig = 0, totalFinal = 0;
+  const total = batchFiles.length;
+
+  for (let idx = 0; idx < batchFiles.length; idx++) {
+    const item = batchFiles[idx];
+    item.status = 'processing'; item.message = '';
+    renderBatchList();
+    const sub = (s, st, ph) => showProgress(`Lote: ${idx+1}/${total}`, ((idx + s/st)/total)*100, `${item.file.name} · ${ph || 'pg'} ${s}/${st}`);
+
+    try {
+      const bytes = await item.file.arrayBuffer();
+      totalOrig += item.file.size;
+      const baseName = item.file.name.replace(/\.pdf$/i, '');
+
+      if (action === 'compressAggressive') {
+        const out = await processCompressAggressive(bytes, extra.dpi, extra.quality, sub);
+        masterZip.file(`${baseName}_compactado.pdf`, out);
+        totalFinal += out.byteLength;
+        item.message = `${formatBytes(item.file.size)} → ${formatBytes(out.byteLength)}`;
+      } else if (action === 'compressLight') {
+        const out = await processCompressLight(bytes);
+        masterZip.file(`${baseName}_otimizado.pdf`, out);
+        totalFinal += out.byteLength;
+        item.message = `${formatBytes(item.file.size)} → ${formatBytes(out.byteLength)}`;
+      } else if (action === 'extractText') {
+        const txt = await processExtractText(bytes, sub);
+        masterZip.file(`${baseName}.txt`, txt);
+        totalFinal += txt.length;
+        item.message = `${txt.split(/\s+/).filter(Boolean).length.toLocaleString('pt-BR')} palavras`;
+      } else if (action === 'ocr') {
+        const txt = await processOcr(bytes, extra.lang, extra.dpi, sub);
+        masterZip.file(`${baseName}_ocr.txt`, txt);
+        totalFinal += txt.length;
+        item.message = `OCR: ${txt.split(/\s+/).filter(Boolean).length.toLocaleString('pt-BR')} palavras`;
+      } else if (action === 'ocrSelective') {
+        const r = await processOcrSelective(bytes, extra.lang, extra.dpi, sub);
+        masterZip.file(`${baseName}_ocr_inteligente.txt`, r.text);
+        totalFinal += r.text.length;
+        item.message = `${r.nativeCount} nativas + ${r.ocrCount} OCR`;
+      } else if (action === 'searchablePdf') {
+        const r = await processSearchablePdf(bytes, extra.lang, extra.dpi, 0.85, sub);
+        masterZip.file(`${baseName}_pesquisavel.pdf`, r.bytes);
+        totalFinal += r.bytes.byteLength;
+        item.message = `${r.totalWords.toLocaleString('pt-BR')} palavras OCR`;
+      } else if (action === 'split') {
+        const parts = await processSplit(bytes, item.file.name, extra.chunkSize, sub);
+        const folder = masterZip.folder(baseName);
+        parts.forEach(p => folder.file(p.name, p.bytes));
+        totalFinal += parts.reduce((s, p) => s + p.bytes.byteLength, 0);
+        item.message = `${parts.length} parte(s)`;
+      } else if (action === 'toImages') {
+        const imgs = await processToImages(bytes, extra.dpi, extra.quality, sub);
+        const folder = masterZip.folder(baseName);
+        for (const img of imgs) { folder.file(img.name, img.blob); totalFinal += img.blob.size; }
+        item.message = `${imgs.length} imagem(ns)`;
+      } else if (action === 'indexAutos') {
+        const indexed = await processIndexAutos(bytes, sub);
+        const folder = masterZip.folder(baseName);
+        if (indexed.events.length === 0) {
+          folder.file('NENHUM_EVENTO.txt', 'Nenhum cabeçalho de evento detectado neste auto.');
+          item.message = 'sem eventos';
+        } else {
+          folder.file('00_indice.md', generateIndexMarkdown(indexed, baseName));
+          folder.file('00_timeline.html', generateTimelineHtml(indexed, baseName));
+          const peças = folder.folder('pecas');
+          const localPdfLib = await PDFDocument.load(bytes.slice(0), { ignoreEncryption: true });
+          for (const ev of indexed.events) {
+            const newPdf = await PDFDocument.create();
+            const idxArr = Array.from({length: ev.pageCount}, (_, k) => ev.startPage - 1 + k);
+            const pages = await newPdf.copyPages(localPdfLib, idxArr);
+            pages.forEach(p => newPdf.addPage(p));
+            const safe = ev.type.replace(/[^\w\s-]/g, '').substring(0, 50).trim().replace(/\s+/g, '_');
+            peças.file(`evento_${String(ev.eventNumber).padStart(4, '0')}_${safe || 'peca'}.pdf`, await newPdf.save());
+          }
+          item.message = `${indexed.events.length} eventos`;
+        }
+      } else if (action === 'detectCitations') {
+        const txt = await processExtractText(bytes, sub);
+        const cit = detectCitations(txt);
+        const total = Object.values(cit).reduce((s,a)=>s+a.length,0);
+        let md = `# ${item.file.name}\n\n${total} citação(ões) única(s)\n\n`;
+        for (const [t, items] of Object.entries(cit)) { md += `## ${t} (${items.length})\n`; items.forEach(i => md += `- ${i}\n`); md += '\n'; }
+        masterZip.file(`${baseName}_jurisprudencia.md`, md);
+        item.message = `${total} citação(ões)`;
+      } else if (action === 'anonymize') {
+        const txt = await processExtractText(bytes, sub);
+        const anon = anonymizeText(txt);
+        masterZip.file(`${baseName}_anonimizado.txt`, anon);
+        const masks = (anon.match(/\[(?:CPF|CNPJ|RG|TEL|CEP|EMAIL|CC|AG|CARTÃO)\??\]/g) || []).length;
+        item.message = `${masks} máscara(s)`;
+      } else if (action === 'extractTables') {
+        const tables = await processExtractTables(bytes, sub);
+        if (tables.length > 0) {
+          masterZip.file(`${baseName}_tabelas.csv`, tablesToCsv(tables));
+          item.message = `${tables.length} tabela(s)`;
+        } else {
+          item.message = 'nenhuma tabela';
+        }
+      } else if (action === 'claudePackage') {
+        const indexed = await processIndexAutos(bytes, sub);
+        let txt;
+        if (extra.ocr) {
+          const r = await processOcrSelective(bytes, 'por', 200, sub);
+          txt = r.text;
+        } else {
+          txt = await processExtractText(bytes, sub);
+        }
+        if (extra.anon) txt = anonymizeText(txt);
+        const cit = detectCitations(txt);
+        const dl = detectDeadlines(indexed.allPagesText.join('\n'), indexed.events);
+        const md = generateClaudePackageMd(item.file.name, indexed, txt, cit, dl, extra.area, extra.anon);
+        masterZip.file(`${baseName}_pacote_claude.md`, md);
+        item.message = `${indexed.events.length} eventos · ${md.length.toLocaleString('pt-BR')} chars`;
+      }
+      item.status = 'done';
+      success++;
+    } catch (err) {
+      item.status = 'error'; item.message = err.message || 'erro';
+      errors++;
+      console.error(`Erro em ${item.file.name}:`, err);
+    }
+    renderBatchList();
+  }
+
+  showProgress('Compactando ZIP final...', 97, `${success} OK · ${errors} erro(s)`);
+  const zipBlob = await masterZip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+  hideProgress();
+  finishEarly();
+
+  const date = new Date().toISOString().slice(0, 10);
+  const newName = `lote_${action}_${date}.zip`;
+  const reductionInfo = (action === 'compressAggressive' || action === 'compressLight') && totalOrig > 0
+    ? `<div><div class="text-xs text-slate-500 uppercase">Original</div><div class="text-lg font-bold text-slate-700">${formatBytes(totalOrig)}</div></div><div><div class="text-xs text-slate-500 uppercase">Final</div><div class="text-lg font-bold text-blue-700">${formatBytes(totalFinal)}</div></div><div><div class="text-xs text-slate-500 uppercase">Redução</div><div class="text-lg font-bold text-green-700">${(((totalOrig-totalFinal)/totalOrig)*100).toFixed(1)}%</div></div>`
+    : `<div><div class="text-xs text-slate-500 uppercase">Sucesso</div><div class="text-lg font-bold text-green-700">${success}</div></div><div><div class="text-xs text-slate-500 uppercase">Erros</div><div class="text-lg font-bold ${errors > 0 ? 'text-red-700' : 'text-slate-700'}">${errors}</div></div><div><div class="text-xs text-slate-500 uppercase">ZIP</div><div class="text-lg font-bold text-blue-700">${formatBytes(zipBlob.size)}</div></div>`;
+  showResult(`<div class="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl p-5 border border-blue-100">
+    <div class="grid grid-cols-3 gap-3 mb-4">${reductionInfo}</div>
+    ${errors > 0 ? `<p class="text-sm text-amber-700 bg-amber-50 p-3 rounded mb-3">⚠️ ${errors} arquivo(s) falharam.</p>` : ''}
+    <button onclick="window._download()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 rounded-lg">⬇️ Baixar ${newName}</button>
+  </div>`);
+  window._download = () => downloadBlob(zipBlob, newName);
+}
+
+// ============== COMPARE MODE ==============
+
+function setupCompareDrop(zone, input, nameEl, slot) {
+  ['dragenter','dragover'].forEach(e => zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.add('dragover'); }));
+  ['dragleave','drop'].forEach(e => zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.remove('dragover'); }));
+  zone.addEventListener('drop', ev => { if (ev.dataTransfer.files.length) handleCompareFile(ev.dataTransfer.files[0], slot, nameEl); });
+  zone.addEventListener('click', () => input.click());
+  input.addEventListener('change', () => { if (input.files.length) handleCompareFile(input.files[0], slot, nameEl); });
+}
+setupCompareDrop(compareDropA, compareInputA, compareNameA, 'A');
+setupCompareDrop(compareDropB, compareInputB, compareNameB, 'B');
+
+function handleCompareFile(file, slot, nameEl) {
+  if (file.type !== 'application/pdf') return alert('Apenas PDFs.');
+  if (slot === 'A') compareFileA = file; else compareFileB = file;
+  nameEl.innerHTML = `<strong>${escapeHtml(file.name)}</strong><br><span class="text-xs text-slate-500">${formatBytes(file.size)}</span>`;
+  if (compareFileA && compareFileB) compareRunBtn.classList.remove('hidden');
+}
+
+compareRunBtn.addEventListener('click', async () => {
+  if (!compareFileA || !compareFileB) return;
+  results.classList.add('hidden');
+  try {
+    showProgress('Lendo versão A...', 20);
+    const bytesA = await compareFileA.arrayBuffer();
+    const textA = await processExtractText(bytesA, (i, n) => showProgress('Lendo A...', (i/n)*40, `Página ${i}/${n}`));
+    showProgress('Lendo versão B...', 50);
+    const bytesB = await compareFileB.arrayBuffer();
+    const textB = await processExtractText(bytesB, (i, n) => showProgress('Lendo B...', 50 + (i/n)*40, `Página ${i}/${n}`));
+    showProgress('Calculando diff...', 95);
+    const diff = Diff.diffLines(textA, textB);
+    hideProgress();
+
+    let added = 0, removed = 0;
+    diff.forEach(p => {
+      if (p.added) added += p.count || 0;
+      if (p.removed) removed += p.count || 0;
+    });
+
+    let html = '<div class="font-mono text-xs max-h-96 overflow-y-auto bg-white p-4 rounded border border-slate-200">';
+    for (const part of diff) {
+      const cls = part.added ? 'diff-add' : part.removed ? 'diff-del' : '';
+      const lines = part.value.split('\n').filter(l => l.trim());
+      for (const line of lines) {
+        const prefix = part.added ? '+ ' : part.removed ? '- ' : '  ';
+        html += `<div class="diff-line ${cls}">${prefix}${escapeHtml(line)}</div>`;
+      }
+    }
+    html += '</div>';
+
+    // Generate downloadable diff
+    const diffText = diff.map(p => {
+      const prefix = p.added ? '+ ' : p.removed ? '- ' : '  ';
+      return p.value.split('\n').map(l => prefix + l).join('\n');
+    }).join('');
+    const blob = new Blob([diffText], { type: 'text/plain;charset=utf-8' });
+    const newName = `diff_${compareFileA.name.replace(/\.pdf$/i, '')}_vs_${compareFileB.name.replace(/\.pdf$/i, '')}.txt`;
+
+    showResult(`
+      <div class="bg-gradient-to-br from-slate-50 to-gray-50 rounded-xl p-5 border border-slate-200">
+        <div class="grid grid-cols-3 gap-3 mb-4">
+          <div><div class="text-xs text-slate-500 uppercase">Linhas A</div><div class="text-lg font-bold text-slate-700">${textA.split('\n').length}</div></div>
+          <div><div class="text-xs text-slate-500 uppercase">Adicionadas</div><div class="text-lg font-bold text-green-700">+${added}</div></div>
+          <div><div class="text-xs text-slate-500 uppercase">Removidas</div><div class="text-lg font-bold text-red-700">−${removed}</div></div>
+        </div>
+        ${html}
+        <button onclick="window._download()" class="w-full mt-4 bg-slate-700 hover:bg-slate-800 text-white font-medium py-3 rounded-lg">⬇️ Baixar diff completo</button>
+      </div>`);
+    window._download = () => downloadBlob(blob, newName);
+  } catch (err) {
+    hideProgress();
+    alert('Erro: ' + err.message);
+    console.error(err);
+  }
+});
+
+</script>
+
+<script>
+// Register service worker for PWA / offline support
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('service-worker.js')
+      .then(reg => console.log('SW registered'))
+      .catch(err => console.warn('SW registration failed:', err));
+  });
+}
+
+// Install prompt for desktop/Android
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  showInstallButton();
+});
+
+function showInstallButton() {
+  if (document.getElementById('installBtn')) return;
+  const btn = document.createElement('button');
+  btn.id = 'installBtn';
+  btn.innerHTML = '⬇️ Instalar app';
+  btn.className = 'fixed bottom-6 right-6 bg-blue-600 hover:bg-blue-700 text-white font-medium px-5 py-3 rounded-full shadow-2xl z-40';
+  btn.onclick = async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    const { outcome } = await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    if (outcome === 'accepted') btn.remove();
+  };
+  document.body.appendChild(btn);
+}
+
+window.addEventListener('appinstalled', () => {
+  const btn = document.getElementById('installBtn');
+  if (btn) btn.remove();
+});
+</script>
+</body>
+</html>

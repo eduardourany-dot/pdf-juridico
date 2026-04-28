@@ -1,0 +1,48 @@
+{
+  "name": "PDF Jurídico · Análise IA",
+  "short_name": "PDF Jurídico",
+  "description": "Suite para preparar autos processuais (PJe/eSAJ) para análise pelo Claude. Indexação, OCR, anonimização, jurisprudência e prazos. 100% local.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f8fafc",
+  "theme_color": "#1e3a8a",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "categories": ["productivity", "utilities", "business"],
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Indexar Autos",
+      "short_name": "Indexar",
+      "description": "Detectar eventos PJe/eSAJ e gerar índice",
+      "url": "./?action=indexAutos"
+    },
+    {
+      "name": "Pacote para Claude",
+      "short_name": "Pacote IA",
+      "description": "Preparar processo para análise jurídica",
+      "url": "./?action=claudePackage"
+    }
+  ]
+}
